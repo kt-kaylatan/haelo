@@ -1,0 +1,1561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>haelo — Interactive UI Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0A0908;
+    --bg2: #14120b;
+    --panel: rgba(255,255,255,.045);
+    --panel-border: rgba(255,255,255,.1);
+    --surface: rgba(20,17,10,.92);
+    --text: #F5EFE4;
+    --text-soft: #9C9186;
+    --text-dim: #635B4F;
+    --gold: #E8B923;
+    --gold-soft: #F3D477;
+    --gold-glow: rgba(232,185,35,.5);
+    --bezel: #0A0908;
+    --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+    --ease-smooth: cubic-bezier(.22, 1, .36, 1);
+  }
+  * { box-sizing: border-box; }
+  html { overflow-x:hidden; }
+  body { font-family:'Inter', -apple-system, "Segoe UI", Arial, sans-serif; background:radial-gradient(ellipse 120% 90% at 20% -10%, #241d0f 0%, var(--bg) 45%), radial-gradient(ellipse 100% 80% at 100% 110%, #1e1810 0%, var(--bg) 50%), var(--bg); color:var(--text); margin:0; padding:24px; position:relative; overflow-x:hidden; }
+  .aura-blob { position:fixed; border-radius:50%; filter:blur(100px); pointer-events:none; z-index:0; opacity:.6; }
+  .aura-blob.a { width:640px; height:640px; background:radial-gradient(circle, rgba(232,185,35,.32), transparent 70%); top:-14%; left:-12%; }
+  .aura-blob.b { width:520px; height:520px; background:radial-gradient(circle, rgba(232,185,35,.24), transparent 70%); bottom:-10%; right:-8%; }
+  .aura-blob.c { width:460px; height:460px; background:radial-gradient(circle, rgba(232,185,35,.16), transparent 70%); top:38%; left:45%; }
+  #directions-page, #present-mode { position:relative; z-index:1; }
+  h1, h2, h3, h4, .frame-label, .sheet-caption, .ring-hole, button, .enter-btn, .cap-actions button, .toolbox-close, .exit-btn, .presenter-controls button, .audio-status-text { font-family:'Space Grotesk', 'Inter', -apple-system, sans-serif; }
+
+  /* Directions page */
+  #directions-page { max-width:960px; margin:0 auto; }
+  #directions-page h1 { font-size:24px; }
+  #directions-page h2 { font-size:16px; color:var(--gold-soft); margin-top:28px; }
+  #directions-page ul, #directions-page ol { line-height:1.7; font-size:13px; color:var(--text-soft); }
+  #directions-page p { font-size:13px; color:var(--text-soft); line-height:1.6; }
+  .enter-btn { margin-top:24px; background:var(--gold); color:#1a1508; border:none; padding:12px 20px; border-radius:8px; font-weight:bold; font-size:14px; cursor:pointer; box-shadow:0 4px 14px var(--gold-glow); transition: transform .3s var(--ease-spring), box-shadow .25s var(--ease-smooth); }
+  .enter-btn:hover { transform:translateY(-2px) scale(1.03); box-shadow:0 8px 20px var(--gold-glow); }
+  .enter-btn:active { transform:translateY(0) scale(.98); }
+
+  /* Screen board as a slideshow */
+  .frame-preview { position:relative; width:190px; height:150px; border-radius:10px; overflow:hidden; background:var(--bezel); border:4px solid var(--bezel); }
+
+  .slideshow { max-width:640px; margin:18px auto 0; text-align:center; }
+  .slide-frame { position:relative; min-height:470px; }
+  .slide { position:absolute; inset:0; cursor:pointer; background:linear-gradient(160deg, var(--panel), rgba(255,255,255,.015)); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); border:1px solid var(--panel-border); border-radius:18px; padding:18px 10px; box-shadow:0 4px 20px rgba(0,0,0,.4); transition: transform .45s var(--ease-spring), opacity .35s var(--ease-smooth), box-shadow .3s var(--ease-smooth), border-color .3s ease; }
+  .slide.stack-0 { transform:translate(0,0) scale(1) rotate(0deg); opacity:1; z-index:10; cursor:default; }
+  .slide.stack-0:hover { border-color:rgba(232,185,35,.35); }
+  .slide.stack-1 { transform:translate(16px,14px) scale(.95) rotate(1.5deg); opacity:.55; z-index:9; }
+  .slide.stack-1:hover { transform:translate(11px,9px) scale(.965) rotate(1deg); opacity:.75; box-shadow:0 8px 26px rgba(0,0,0,.5); }
+  .slide.stack-2 { transform:translate(30px,26px) scale(.90) rotate(3deg); opacity:.3; z-index:8; }
+  .slide.stack-2:hover { transform:translate(23px,20px) scale(.92) rotate(2deg); opacity:.48; }
+  .slide.stack-hidden { transform:translate(44px,38px) scale(.86) rotate(4deg); opacity:0; z-index:1; pointer-events:none; }
+  .slide-title { font-size:26px; margin:2px 0 14px; color:var(--text); }
+  .preview-zoom { width:475px; height:375px; margin:0 auto; overflow:hidden; position:relative; border-radius:14px; box-shadow:0 10px 30px rgba(0,0,0,.45); }
+  .preview-zoom .frame-preview { transform:scale(2.5); transform-origin:top left; }
+  .slide-controls { display:flex; align-items:center; justify-content:center; gap:22px; margin-top:20px; }
+  .slide-nav-btn { width:56px; height:56px; border-radius:50%; border:1px solid var(--panel-border); background:var(--panel); color:var(--text); font-size:22px; cursor:pointer; transition: transform .3s var(--ease-spring), border-color .2s ease, color .2s ease, box-shadow .2s ease; }
+  .slide-nav-btn:hover { border-color:var(--gold); color:var(--gold-soft); transform:scale(1.12); box-shadow:0 6px 18px rgba(232,185,35,.2); }
+  .slide-nav-btn:active { transform:scale(.94); }
+  .slide-dots { display:flex; gap:10px; align-items:center; }
+  .slide-dot { width:13px; height:13px; border-radius:50%; background:var(--panel-border); cursor:pointer; transition: transform .25s var(--ease-spring), background .2s ease, width .25s var(--ease-spring); }
+  .slide-dot:hover { transform:scale(1.3); }
+
+  .board-overview { display:flex; flex-wrap:wrap; gap:16px; justify-content:center; margin-top:32px; padding-top:22px; border-top:1px solid var(--panel-border); }
+  .board-thumb { width:190px; cursor:pointer; transition: transform .3s var(--ease-spring); }
+  .board-thumb:hover { transform:translateY(-5px); }
+  .board-thumb .frame-preview { margin:0 auto; transition: box-shadow .25s var(--ease-smooth), outline-color .2s ease; }
+  .board-thumb:hover .frame-preview { box-shadow:0 10px 26px rgba(232,185,35,.15); }
+  .board-thumb-label { font-size:11px; font-weight:bold; color:var(--text-soft); text-align:center; margin-top:7px; }
+  .board-thumb.active-thumb .frame-preview { outline:3px solid var(--gold); outline-offset:2px; }
+  .board-thumb.active-thumb .board-thumb-label { color:var(--gold-soft); }
+  .slide-dot.active { background:var(--gold); width:30px; border-radius:7px; }
+  .slide-counter { font-size:12px; color:var(--text-soft); margin-top:8px; }
+
+  /* Desk scene — present mode body override */
+  body.present-active {
+    padding: 0;
+    overflow: hidden;
+    background:
+      repeating-linear-gradient(
+        89deg,
+        transparent 0px, transparent 38px,
+        rgba(0,0,0,.018) 38px, rgba(0,0,0,.018) 40px,
+        transparent 40px, transparent 72px,
+        rgba(255,255,255,.012) 72px, rgba(255,255,255,.012) 74px
+      ),
+      radial-gradient(ellipse 80% 25% at 50% 3%, rgba(240,200,120,.06), transparent 50%),
+      linear-gradient(
+        to bottom,
+        #18140f 0%,
+        #201b13 55%,
+        #16110a 64%,
+        #2e1a06 66%,
+        #7a4c18 67.5%,
+        #9e6828 69%,
+        #b07830 70%,
+        #8c5e22 72%,
+        #6e4818 82%,
+        #573a12 100%
+      );
+  }
+  body.present-active .aura-blob { display: none; }
+
+  /* Present mode shell */
+  #present-mode { display:none; flex-direction:column; gap:20px; align-items:center; padding:10px; width:100%; }
+  body.present-active #present-mode { min-height:100vh; padding:24px 20px 48px; }
+  .stage-wrapper { width:100%; overflow:hidden; display:flex; justify-content:center; }
+  .stage { display:flex; gap:36px; align-items:center; justify-content:center; flex-wrap:nowrap; padding:4px; transform-origin:top center; }
+  .stage > * { flex-shrink:0; }
+  .frame-block { display:flex; flex-direction:column; align-items:center; gap:10px; }
+  .frame-label { font-size:15px; font-weight:bold; color:var(--gold-soft); letter-spacing:.04em; text-transform:uppercase; }
+
+  /* Shared viewport contents (the single monitor view) */
+  .viewport { position:relative; overflow:hidden; background:#000; }
+  .screen { position:absolute; inset:0; display:none; }
+  .screen.active { display:block; }
+
+  .screen[data-scene="permission"] { display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:36px; color:var(--text); background:var(--bg2); }
+  .screen[data-scene="permission"].active { display:flex; }
+  .screen[data-scene="permission"] .icon { margin-bottom:18px; }
+  .perm-icon-svg { width:62px; height:62px; }
+  .screen[data-scene="permission"] h3 { font-size:22px; margin:0 0 8px; }
+  .screen[data-scene="permission"] p { font-size:16px; color:var(--text-soft); max-width:320px; }
+  .screen[data-scene="permission"] button { margin-top:22px; background:var(--gold); color:#1a1508; border:none; padding:12px 22px; border-radius:10px; font-weight:bold; font-size:16px; cursor:pointer; }
+
+  /* Product ID screen — tell haelo what it's looking at */
+  .screen[data-scene="product-id"] { display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:36px; color:var(--text); background:var(--bg2); }
+  .screen[data-scene="product-id"].active { display:flex; }
+  .pid-icon { font-size:40px; margin-bottom:14px; }
+  .screen[data-scene="product-id"] h3 { font-size:22px; margin:0 0 8px; }
+  .screen[data-scene="product-id"] .sub { font-size:14px; color:var(--text-soft); max-width:320px; margin-bottom:20px; }
+  .pid-input { width:280px; background:var(--panel); border:1px solid var(--panel-border); color:var(--text); border-radius:10px; padding:12px 14px; font-size:14px; text-align:center; margin-bottom:14px; font-family:inherit; }
+  .pid-input::placeholder { color:var(--text-dim); }
+  .pid-input:focus { outline:none; border-color:var(--gold); }
+  .pid-presets { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; max-width:340px; margin-bottom:16px; }
+  .pid-presets button { background:var(--panel); border:1px solid var(--panel-border); color:var(--text-soft); border-radius:20px; padding:7px 14px; font-size:12px; cursor:pointer; transition:border-color .2s ease, color .2s ease, transform .2s var(--ease-spring); }
+  .pid-presets button:hover { border-color:var(--gold); color:var(--gold-soft); transform:translateY(-1px); }
+  .pid-voice { background:none; border:1px solid var(--panel-border); color:var(--text-soft); border-radius:20px; padding:8px 16px; font-size:13px; cursor:pointer; transition:border-color .2s ease, color .2s ease; }
+  .pid-voice:hover { border-color:var(--gold); color:var(--gold-soft); }
+  .pid-status { display:none; align-items:center; gap:10px; margin-top:20px; font-size:13px; color:var(--gold-soft); }
+  .pid-status.show { display:flex; }
+  .pid-status .spinner { width:16px; height:16px; border-width:2px; margin:0; }
+
+  /* Capabilities intro screen */
+  .screen[data-scene="capabilities"] { display:none; flex-direction:column; padding:28px; background:var(--bg2); color:var(--text); overflow-y:auto; }
+  .screen[data-scene="capabilities"].active { display:flex; }
+  .screen[data-scene="capabilities"] h3 { font-size:20px; margin:0 0 4px; }
+  .screen[data-scene="capabilities"] .sub { font-size:13px; color:var(--text-soft); margin-bottom:16px; }
+  .cap-row { display:flex; gap:12px; align-items:flex-start; background:var(--panel); backdrop-filter:blur(14px); border:1px solid var(--panel-border); border-radius:10px; padding:12px; margin-bottom:10px; }
+  .cap-row .cap-icon { color:var(--gold-soft); flex-shrink:0; }
+  .cap-row .cap-icon svg { width:26px; height:26px; }
+
+  .friction-card { background:var(--panel); backdrop-filter:blur(14px); border:1px solid var(--panel-border); border-radius:10px; padding:13px; margin-bottom:10px; cursor:pointer; transition: border-color .25s ease; }
+  .friction-card:hover { border-color:rgba(232,185,35,.35); }
+  .fc-head { display:flex; align-items:center; gap:9px; margin-bottom:5px; }
+  .fc-head .cap-icon svg { width:22px; height:22px; }
+  .fc-head h4 { margin:0; font-size:14px; }
+  .friction-card > p { margin:0 0 6px; font-size:12px; color:var(--text-soft); }
+  .fc-signal { font-size:11px; color:var(--gold-soft); font-family:'JetBrains Mono',monospace; margin-bottom:4px; }
+  .fc-prompt { font-size:11px; color:var(--text-soft); }
+  .fc-reveal { display:none; margin-top:10px; padding-top:10px; border-top:1px dashed var(--panel-border); }
+  .friction-card.expanded .fc-reveal { display:block; }
+  .friction-card.expanded .fc-prompt { display:none; }
+  .fc-scenario { font-size:12px; color:var(--text); margin-bottom:8px; line-height:1.5; }
+  .fc-response { background:rgba(255,255,255,.06); border:1px solid rgba(232,185,35,.15); border-radius:8px; padding:9px 11px; }
+  .fc-response b { display:block; font-size:12px; color:var(--gold-soft); margin-bottom:3px; }
+  .fc-response p { margin:0; font-size:12px; color:var(--text-soft); line-height:1.5; }
+  #present-mode.text-large-on .friction-card p,
+  #present-mode.text-large-on .fc-scenario,
+  #present-mode.text-large-on .fc-response p { font-size:14px; }
+  .cap-row h4 { margin:0 0 3px; font-size:14px; }
+  .cap-row p { margin:0; font-size:12px; color:var(--text-soft); }
+  .cap-actions { display:flex; gap:10px; margin-top:auto; padding-top:14px; }
+  .cap-actions button { flex:1; padding:13px; border-radius:10px; border:none; font-weight:bold; cursor:pointer; font-size:14px; transition: transform .25s var(--ease-spring), box-shadow .2s ease; }
+  .cap-actions button:hover { transform:translateY(-2px); box-shadow:0 6px 16px rgba(0,0,0,.4); }
+  .cap-actions button:active { transform:translateY(0); }
+  .cap-actions .primary { background:var(--gold); color:#1a1508; }
+  .cap-actions .secondary { background:var(--panel); color:var(--text); border:1px solid var(--panel-border); }
+
+  .cam-bg { position:absolute; inset:0; background:linear-gradient(135deg,#F6D89C,#E8B96B); transition: filter .3s ease; }
+  .cam-bg.flash-now { animation: flash .6s ease; }
+  @keyframes flash { 0% { filter:brightness(1); } 30% { filter:brightness(2.4); } 100% { filter:brightness(1); } }
+  .shake-now { animation: shake .5s ease; }
+  @keyframes shake { 0%,100%{ transform:translateX(0); } 20%{ transform:translateX(-6px); } 40%{ transform:translateX(6px); } 60%{ transform:translateX(-4px); } 80%{ transform:translateX(4px); } }
+
+  /* Sample scenario: an action-cam body with a labeled USB-C port, and a hand feeding a cable toward it */
+  .scenario-rig { position:absolute; inset:0; }
+  .scenario-svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+  .scenario-cable-path { fill:none; stroke:rgba(20,15,8,.55); stroke-width:7; stroke-linecap:round; }
+
+  .scenario-device { position:absolute; left:22%; top:22%; width:36%; height:30%; filter:drop-shadow(0 6px 10px rgba(0,0,0,.25)); }
+  .scenario-device svg { width:100%; height:100%; display:block; overflow:visible; }
+  .dev-body { fill:rgba(20,15,8,.32); stroke:rgba(20,15,8,.6); stroke-width:3; }
+  .dev-lens-ring { fill:rgba(20,15,8,.45); stroke:rgba(20,15,8,.65); stroke-width:3; }
+  .dev-lens { fill:rgba(20,15,8,.7); }
+  .dev-lens-glint { fill:rgba(255,255,255,.35); }
+  .dev-led { fill:#E8543D; filter:drop-shadow(0 0 3px #E8543D); }
+  .dev-strap { fill:rgba(20,15,8,.4); }
+
+  .scenario-port { position:absolute; left:54%; top:33%; width:9%; height:22%; }
+  .port-bracket { position:absolute; width:11px; height:11px; border:2px solid var(--gold); opacity:.85; }
+  .port-bracket.tl { top:-3px; left:-3px; border-right:none; border-bottom:none; }
+  .port-bracket.tr { top:-3px; right:-3px; border-left:none; border-bottom:none; }
+  .port-bracket.bl { bottom:-3px; left:-3px; border-right:none; border-top:none; }
+  .port-bracket.br { bottom:-3px; right:-3px; border-left:none; border-top:none; }
+  .port-slot { position:absolute; inset:26%; background:rgba(10,9,8,.6); border-radius:2px; }
+  .port-label { position:absolute; left:50%; top:57%; font-family:'JetBrains Mono',monospace; font-size:9px; color:var(--gold-soft); letter-spacing:.03em; white-space:nowrap; background:rgba(10,9,8,.6); padding:2px 5px; border-radius:4px; }
+
+  .scenario-hand { position:absolute; left:60%; bottom:33%; width:16%; color:rgba(20,15,8,.65); z-index:2; }
+  .scenario-hand svg { width:100%; height:auto; display:block; filter:drop-shadow(0 4px 6px rgba(0,0,0,.2)); }
+  .scenario-connector { position:absolute; top:-10%; left:60%; width:26%; height:18%; background:rgba(20,15,8,.75); border:1px solid rgba(255,255,255,.15); border-radius:2px; }
+
+  .halo-overlay { position:absolute; width:12%; aspect-ratio:1/1; min-width:42px; top:33%; left:52%; border:4px solid var(--gold); border-radius:50%; box-shadow:0 0 18px var(--gold-glow); z-index:5; background:radial-gradient(circle, rgba(255,255,255,.25), transparent 70%); opacity:0; transition: opacity .3s ease, border-color .3s ease; }
+  #present-mode.touch-halo-on .halo-overlay, #present-mode.ghost-target-on .halo-overlay { opacity:1; }
+  #present-mode.contrast-on .halo-overlay { border-color:var(--gold-soft); border-width:6px; box-shadow:0 0 28px rgba(232,185,35,.85); }
+  #present-mode.audio-first-on.touch-halo-on .halo-overlay,
+  #present-mode.audio-first-on.ghost-target-on .halo-overlay { opacity:.2; }
+  #present-mode.ghost-target-on .halo-overlay { border-style:dashed; background:radial-gradient(circle, rgba(255,255,255,.15), transparent 70%); }
+  #present-mode.wide-target-on .halo-overlay { width:22%; }
+  .halo-overlay.seeking { animation: haloSeek 1.1s ease-out; }
+  @keyframes haloSeek {
+    0% { transform: translate(10px, -8px) scale(.8); opacity:.4; }
+    35% { transform: translate(-7px, 5px) scale(1.08); opacity:.85; }
+    65% { transform: translate(3px, -2px) scale(.96); opacity:1; }
+    100% { transform: translate(0,0) scale(1); opacity:1; }
+  }
+
+  /* Glowing cursor trail — brightens near the Touch Halo target, dims when idle */
+  .cursor-glow { position:absolute; width:64px; height:64px; border-radius:50%; pointer-events:none; z-index:11; transform:translate(-50%,-50%); opacity:0; background:radial-gradient(circle, var(--gold-glow), transparent 72%); filter:blur(1px); transition:opacity .6s ease, width .35s var(--ease-spring), height .35s var(--ease-spring); }
+  .cursor-glow.active { opacity:.5; }
+  .cursor-glow.near-halo { width:104px; height:104px; opacity:.85; }
+
+  /* AR targeting reticle around the halo */
+  .hud-reticle { position:absolute; width:12%; aspect-ratio:1/1; min-width:42px; top:33%; left:52%; z-index:4; pointer-events:none; opacity:0; transition:opacity .3s ease; animation: reticlePulse 2.2s ease-in-out infinite; }
+  #present-mode.touch-halo-on .hud-reticle, #present-mode.ghost-target-on .hud-reticle { opacity:1; }
+  .hud-corner { position:absolute; width:12px; height:12px; border:2px solid var(--gold); filter:drop-shadow(0 0 3px var(--gold-glow)); }
+  .hud-corner.tl { top:-6px; left:-6px; border-right:none; border-bottom:none; }
+  .hud-corner.tr { top:-6px; right:-6px; border-left:none; border-bottom:none; }
+  .hud-corner.bl { bottom:-6px; left:-6px; border-right:none; border-top:none; }
+  .hud-corner.br { bottom:-6px; right:-6px; border-left:none; border-top:none; }
+  @keyframes reticlePulse { 0%,100% { transform:scale(1.7); opacity:.75; } 50% { transform:scale(1.95); opacity:1; } }
+
+  /* Fake live telemetry HUD */
+  .hud-readout { position:absolute; top:78px; left:18px; font-family:'JetBrains Mono', monospace; font-size:9px; letter-spacing:.03em; line-height:1.7; color:var(--gold); text-shadow:0 0 5px var(--gold-glow); z-index:15; pointer-events:none; animation: hudFlicker 3.2s infinite; }
+  .hud-val { color:var(--text); }
+  .hud-status-line { display:flex; align-items:center; gap:5px; color:var(--text); font-weight:bold; margin-bottom:2px; }
+  .hud-dot { width:6px; height:6px; border-radius:50%; background:#E8543D; box-shadow:0 0 5px #E8543D; animation: dotBlink 1s steps(1) infinite; }
+  @keyframes dotBlink { 50% { opacity:.15; } }
+  @keyframes hudFlicker { 0%, 91%, 100% { opacity:.9; } 92% { opacity:.35; } 93% { opacity:.9; } }
+  #present-mode.big-targets-on .hud-readout { font-size:11px; }
+
+  /* Echo Confirm caption (Audio friction response) */
+  .echo-caption { position:absolute; top:150px; left:80px; right:215px; text-align:center; font-family:'JetBrains Mono', monospace; font-size:12px; color:var(--gold-soft); background:var(--surface); backdrop-filter:blur(10px); padding:7px 10px; border-radius:8px; opacity:0; pointer-events:none; transition:opacity .4s ease; z-index:16; }
+  .echo-caption.show { opacity:1; }
+
+  /* Adapt Step attention flash when a step gets simplified */
+  .sheet-caption.adapt-flash { animation: adaptFlash 1s ease; }
+  @keyframes adaptFlash { 0%,100% { color:var(--text); } 40% { color:var(--gold-soft); } }
+
+  /* Icon row: accessibility / mic / volume / info */
+  .icon-row { position:absolute; top:18px; left:18px; display:flex; gap:8px; z-index:15; }
+  .icon-btn { position:relative; width:44px; height:44px; border-radius:50%; background:var(--surface); backdrop-filter:blur(10px); border:1px solid var(--panel-border); color:var(--text); cursor:pointer; display:flex; align-items:center; justify-content:center; transition: transform .3s var(--ease-spring), box-shadow .2s var(--ease-smooth), border-color .2s ease; }
+  .icon-btn:hover { transform:scale(1.12); box-shadow:0 4px 14px rgba(0,0,0,.4); border-color:rgba(232,185,35,.3); }
+  .icon-btn:active { transform:scale(.94); }
+  .icon-svg { width:20px; height:20px; }
+  #present-mode.big-targets-on .icon-svg { width:26px; height:26px; }
+  .icon-btn.muted { background:rgba(232,84,61,.16); color:#FF8A65; border-color:rgba(232,84,61,.4); }
+  .mic-pulse { position:absolute; inset:-4px; border-radius:50%; border:2px solid var(--gold); opacity:0; }
+  .icon-btn.listening .mic-pulse { animation: pulse 1.4s ease-out infinite; }
+  @keyframes pulse { 0% { opacity:.8; transform:scale(.9); } 100% { opacity:0; transform:scale(1.4); } }
+  #present-mode.audio-first-on .icon-btn[data-icon="volume"] { animation: pulseicon 1s ease-in-out infinite; }
+  @keyframes pulseicon { 0%,50%,100% { box-shadow:0 0 0 0 transparent; } 25% { box-shadow:0 0 0 8px var(--gold-glow); } }
+  #present-mode.big-targets-on .icon-btn { width:54px; height:54px; }
+
+  /* Persistent step tracker — pinned top-right, always visible during live view */
+  .step-tracker { position:absolute; top:18px; right:18px; z-index:15; cursor:pointer; }
+  .progress-ring { position:relative; width:56px; height:56px; flex-shrink:0; transition:transform .25s var(--ease-spring); }
+  .step-tracker:hover .progress-ring { transform:scale(1.08); }
+  .ring-fill { width:100%; height:100%; border-radius:50%; background:conic-gradient(var(--gold) 0deg 216deg, rgba(255,255,255,.2) 216deg 360deg); display:flex; align-items:center; justify-content:center; transition: background .4s ease; }
+  .ring-hole { width:42px; height:42px; border-radius:50%; background:var(--surface); backdrop-filter:blur(10px); display:flex; align-items:center; justify-content:center; font-size:13px; color:var(--text); font-weight:bold; }
+  .step-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+  .step-list li { position:relative; padding-left:20px; font-size:13px; color:var(--text-soft); }
+  .step-list li::before { content:""; position:absolute; left:0; top:4px; width:11px; height:11px; border-radius:50%; border:1.5px solid var(--panel-border); background:transparent; transition:border-color .3s ease, background .3s ease; }
+  .step-list li.done { color:var(--text-dim); text-decoration:line-through; }
+  .step-list li.done::before { border-color:var(--gold); background:var(--gold); }
+  .step-list li.current { color:var(--gold-soft); font-weight:bold; }
+  .step-list li.current::before { border-color:var(--gold); box-shadow:0 0 8px var(--gold-glow); animation: stepPulse 1.6s ease-in-out infinite; }
+  @keyframes stepPulse { 0%,100%{ box-shadow:0 0 6px var(--gold-glow);} 50%{ box-shadow:0 0 14px var(--gold-glow);} }
+  #present-mode.big-targets-on .progress-ring { width:64px; height:64px; }
+  #present-mode.big-targets-on .ring-hole { width:48px; height:48px; }
+  #present-mode.text-large-on .step-list li { font-size:15px; }
+
+  /* Self-view — face cam, picture-in-picture over the task-cam feed */
+  .selfview { position:absolute; right:16px; bottom:112px; width:96px; height:126px; border-radius:12px; overflow:hidden; z-index:18; cursor:pointer; background:linear-gradient(160deg, var(--bg2), var(--bg)); box-shadow:0 8px 20px rgba(0,0,0,.45); border:2px solid rgba(255,253,246,.3); transition: width .4s var(--ease-spring), height .4s var(--ease-spring), border-color .2s ease; }
+  .selfview:hover { border-color:var(--gold-soft); }
+  .selfview.expanded { width:208px; height:272px; }
+  #present-mode.big-targets-on .selfview { width:120px; height:158px; }
+  #present-mode.big-targets-on .selfview.expanded { width:240px; height:314px; }
+  .selfview-face { position:absolute; top:46%; left:50%; width:44%; transform:translate(-50%,-54%); color:var(--text); opacity:.9; }
+  .selfview-face svg { width:100%; height:auto; display:block; }
+  .selfview-mouth { transition:d .6s ease; }
+  #present-mode.touch-halo-on .selfview-mouth,
+  #present-mode.ghost-target-on .selfview-mouth,
+  #present-mode.adapt-step-on .selfview-mouth,
+  #present-mode.visual-flash-on .selfview-mouth { d:path("M9,10.3 Q12,12.3 15,10.3"); }
+  .selfview-live { position:absolute; top:8px; left:8px; display:flex; align-items:center; gap:5px; font-size:9px; font-weight:bold; letter-spacing:.06em; color:var(--text); text-transform:uppercase; }
+  .selfview-live::before { content:""; width:6px; height:6px; border-radius:50%; background:#E8543D; box-shadow:0 0 5px #E8543D; animation: dotBlink 1s steps(1) infinite; }
+  .selfview-label { position:absolute; bottom:8px; left:8px; font-size:9px; color:rgba(255,253,246,.65); letter-spacing:.05em; }
+  .selfview-resize { position:absolute; top:0; left:0; width:20px; height:20px; cursor:nwse-resize; z-index:2; }
+  .selfview-resize::before { content:""; position:absolute; top:6px; left:6px; width:7px; height:7px; border-left:2px solid rgba(255,253,246,.55); border-top:2px solid rgba(255,253,246,.55); }
+
+  /* Audio status (waveform + text) */
+  .audio-status { position:absolute; left:0; right:0; bottom:104px; z-index:8; display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none; }
+  .wave-bars { display:flex; gap:4px; align-items:flex-end; height:26px; }
+  .wave-bars span { width:5px; border-radius:3px; background:var(--gold); animation: wave 1s ease-in-out infinite; transform-origin:bottom; }
+  .wave-bars span:nth-child(1){ height:12px; }
+  .wave-bars span:nth-child(2){ height:24px; animation-delay:.15s; }
+  .wave-bars span:nth-child(3){ height:16px; animation-delay:.3s; }
+  .wave-bars span:nth-child(4){ height:26px; animation-delay:.45s; }
+  .wave-bars span:nth-child(5){ height:14px; animation-delay:.6s; }
+  @keyframes wave { 0%,100% { transform:scaleY(.4); } 50% { transform:scaleY(1); } }
+  .audio-status.muted .wave-bars span,
+  .audio-status.disconnected .wave-bars span { animation:none; transform:scaleY(.3); background:rgba(255,255,255,.25); }
+  .audio-status.disconnected .wave-bars span { background:#E8836A; }
+  .audio-status-text { font-size:13px; color:var(--text); background:var(--surface); backdrop-filter:blur(10px); padding:4px 12px; border-radius:8px; }
+  .audio-status.disconnected .audio-status-text { color:#FF8A65; font-weight:bold; }
+  #present-mode.text-large-on .audio-status-text { font-size:16px; }
+
+  /* Bottom sheet — 3 states: hidden (thin pull tab) / preview (caption + live transcript) / expanded (+ manual excerpt) */
+  .sheet { position:absolute; left:0; right:0; bottom:0; background:var(--surface); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); border-top:1px solid var(--panel-border); border-radius:20px 20px 0 0; height:150px; overflow:hidden; transition:height .45s var(--ease-spring); z-index:10; }
+  .sheet[data-state="hidden"] { height:14px; border-radius:10px 10px 0 0; }
+  .sheet[data-state="preview"] { height:150px; }
+  .sheet[data-state="expanded"] { height:68%; }
+  #present-mode.captions-always-on .sheet[data-state="preview"] { height:172px; }
+  .sheet-hint { position:absolute; left:50%; bottom:16px; transform:translateX(-50%); font-size:10px; color:var(--gold-soft); opacity:0; pointer-events:none; transition:opacity .3s ease; z-index:9; }
+  .sheet[data-state="hidden"] ~ .sheet-hint { opacity:.7; animation: sheetHint 1.6s ease-in-out infinite; }
+  @keyframes sheetHint { 0%,100%{ transform:translate(-50%,0); opacity:.45; } 50%{ transform:translate(-50%,-4px); opacity:1; } }
+  .sheet-handle { width:46px; height:5px; background:rgba(255,255,255,.28); border-radius:3px; margin:10px auto 6px; cursor:grab; touch-action:none; transition:background .2s ease; }
+  .sheet-handle:hover { background:var(--gold-soft); }
+  .sheet-handle:active { cursor:grabbing; }
+  #present-mode.big-targets-on .sheet-handle { height:8px; width:60px; }
+  #present-mode.handsfree-on .sheet-handle { display:none; }
+  .sheet-caption { text-align:center; color:var(--text); font-size:18px; padding:0 16px; cursor:pointer; }
+  .sheet[data-state="hidden"] .sheet-caption,
+  .sheet[data-state="hidden"] .sheet-live,
+  .sheet[data-state="hidden"] .sheet-details { display:none; }
+  #present-mode.text-large-on .sheet-caption { font-size:22px; font-weight:bold; }
+  #present-mode.captions-always-on .sheet-caption { font-weight:bold; }
+  #present-mode.handsfree-on .sheet-caption::after { content:"— say \201Cnext\201D to continue"; font-size:12px; color:var(--gold-soft); display:block; }
+  .tb-icon { width:15px; height:15px; vertical-align:-3px; margin-right:5px; }
+
+  .sheet-live { padding:6px 20px 0; }
+  .sheet-details { display:none; padding:8px 20px 20px; font-size:16px; color:var(--text-soft); overflow-y:auto; }
+  #present-mode.text-large-on .sheet-details { font-size:19px; }
+  .sheet[data-state="expanded"] .sheet-details { display:block; }
+  .sheet-details h4 { margin:0 0 6px; color:var(--gold-soft); font-size:14px; text-transform:uppercase; letter-spacing:.04em; }
+  .sheet-details h4 + .step-list { margin-bottom:16px; }
+
+  .transcript { background:rgba(255,255,255,.04); border:1px solid var(--panel-border); border-radius:8px; padding:8px 10px; max-height:78px; overflow-y:auto; margin-bottom:6px; transition:max-height .3s ease; }
+  .sheet[data-state="expanded"] .transcript { max-height:220px; }
+  .transcript-line { font-size:12px; color:var(--text-soft); padding:2px 0; opacity:0; animation: fadeInLine .4s ease forwards; }
+  #present-mode.text-large-on .transcript-line { font-size:14px; }
+  @keyframes fadeInLine { to { opacity:1; } }
+  .transcript-line.thinking::after { content:"▍"; color:var(--gold-soft); margin-left:2px; animation: cursorBlink 1s steps(1) infinite; }
+  @keyframes cursorBlink { 50% { opacity:0; } }
+  .manual-excerpt { font-style:italic; color:var(--text-soft); }
+
+  /* Banners / overlays */
+  .banner { position:absolute; left:16px; right:16px; top:22px; background:var(--surface); backdrop-filter:blur(16px); border:1px solid var(--panel-border); border-radius:14px; padding:16px; display:none; z-index:20; box-shadow:0 10px 26px rgba(0,0,0,.45); opacity:0; transform:scale(.9) translateY(-6px); transition: transform .35s var(--ease-spring), opacity .25s var(--ease-smooth); }
+  .banner.show { display:block; opacity:1; transform:scale(1) translateY(0); }
+  .banner p { margin:0 0 12px; font-size:17px; color:var(--text); }
+  #present-mode.text-large-on .banner p { font-size:20px; }
+  .banner-actions { display:flex; gap:8px; }
+  .banner-actions button { flex:1; font-size:14px; padding:9px 6px; border-radius:8px; border:none; cursor:pointer; background:var(--panel); color:var(--text); transition: transform .25s var(--ease-spring); }
+  .banner-actions button:hover { transform:translateY(-2px) scale(1.03); }
+  .banner-actions button:active { transform:translateY(0) scale(.97); }
+  .banner-actions button.primary { background:var(--gold); color:#1a1508; font-weight:bold; }
+  .banner-reconnect { text-align:center; top:40%; }
+  .spinner { width:26px; height:26px; border:4px solid var(--panel-border); border-top-color:var(--gold); border-radius:50%; margin:0 auto 10px; animation:spin 1s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* Accessibility toolbox panel */
+  .toolbox { position:absolute; inset:0; background:rgba(0,0,0,0); display:none; z-index:30; align-items:flex-end; transition: background .3s var(--ease-smooth); }
+  .toolbox.show { display:flex; background:rgba(0,0,0,.6); }
+  .toolbox-panel { background:rgba(10,9,8,.95); backdrop-filter:blur(20px); width:100%; max-height:90%; border-radius:20px 20px 0 0; padding:18px 20px; overflow-y:auto; transform:translateY(24px); opacity:0; transition: transform .4s var(--ease-spring), opacity .3s var(--ease-smooth); border-top:1px solid var(--panel-border); }
+  .toolbox.show .toolbox-panel { transform:translateY(0); opacity:1; }
+  .toolbox-panel h3 { margin:0 0 4px; font-size:18px; color:var(--text); }
+  .toolbox-panel .sub { font-size:12px; color:var(--text-soft); margin-bottom:14px; }
+  .toolbox-section { margin-bottom:14px; }
+  .toolbox-section h4 { font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--gold-soft); margin:0 0 4px; }
+  .toolbox-option { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 0; border-bottom:1px solid var(--panel-border); font-size:13px; }
+  .toolbox-option:last-child { border-bottom:none; }
+  .toolbox-option label { flex:1; }
+  .toolbox-option .hint { display:block; font-size:11px; color:var(--text-soft); margin-top:2px; }
+  .toolbox-option.auto-set label::after { content:"auto"; margin-left:8px; font-size:9px; font-weight:bold; letter-spacing:.05em; text-transform:uppercase; color:#1a1508; background:var(--gold); padding:2px 6px; border-radius:6px; }
+  .toggle-switch { position:relative; width:42px; height:24px; flex-shrink:0; }
+  .toggle-switch input { opacity:0; width:0; height:0; }
+  .toggle-switch .track { position:absolute; inset:0; background:var(--panel-border); border-radius:20px; cursor:pointer; transition:.2s; }
+  .toggle-switch .track::before { content:""; position:absolute; width:18px; height:18px; left:3px; top:3px; background:var(--text); border-radius:50%; transition: transform .3s var(--ease-spring), background .2s ease; }
+  .toggle-switch .track { transition: background .2s ease; }
+  .toggle-switch input:checked + .track { background:var(--gold); }
+  .toggle-switch input:checked + .track::before { transform:translateX(18px); background:#1a1508; }
+  .toolbox-close { width:100%; margin-top:8px; padding:12px; border-radius:10px; border:none; background:var(--panel); color:var(--text); font-weight:bold; cursor:pointer; font-size:14px; transition: transform .25s var(--ease-spring), background .2s ease; }
+  .toolbox-close:hover { transform:scale(1.015); background:var(--gold-soft); color:#1a1508; }
+  .toolbox-close:active { transform:scale(.98); }
+
+  /* Monitor frame */
+  .computer-frame { width:1040px; background:transparent; }
+  .computer-screen-bezel { background:var(--bezel); border:1px solid rgba(255,255,255,.08); border-radius:16px 16px 4px 4px; padding:18px 14px 24px; box-shadow:0 28px 60px rgba(0,0,0,.85), 0 50px 100px rgba(0,0,0,.35); }
+  .monitor-neck { width:28px; height:34px; background:linear-gradient(to right, #0d0b09, #1e1a13, #0d0b09); margin:0 auto; }
+  .computer-base { height:8px; width:280px; background:linear-gradient(135deg, #1a160e, #242018, #1a160e); border-radius:4px; margin:0 auto; box-shadow:0 6px 20px rgba(0,0,0,.6); }
+  .computer-frame .viewport { width:100%; height:640px; border-radius:6px; }
+
+  /* Desk scene wrapper — amba box + cable + monitor as one unit */
+  .monitor-section { display:flex; gap:0; align-items:flex-end; }
+
+  /* Ambarella Cooper Pro box */
+  .amba-wrap { display:flex; flex-direction:column; align-items:center; gap:7px; align-self:flex-end; flex-shrink:0; }
+  .amba-box { width:230px; height:60px; background:linear-gradient(170deg, #1c1a16 0%, #0e0d0b 45%, #181614 100%); border:1px solid rgba(255,255,255,.07); border-top:1px solid rgba(255,255,255,.1); border-radius:6px; position:relative; box-shadow:0 12px 30px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.05); overflow:hidden; }
+  .amba-vents { position:absolute; left:14px; top:12px; bottom:12px; display:flex; gap:5px; }
+  .amba-vent { width:2px; border-radius:1px; background:rgba(255,255,255,.08); }
+  .amba-led { position:absolute; top:50%; right:12px; transform:translateY(-50%); width:6px; height:6px; border-radius:50%; background:#00e87a; box-shadow:0 0 10px rgba(0,232,122,.8), 0 0 4px #00e87a; animation:dotBlink 3s steps(1) infinite; }
+  .amba-brand { position:absolute; top:50%; right:28px; transform:translateY(-50%); font-family:'JetBrains Mono',monospace; font-size:7px; letter-spacing:.14em; color:rgba(255,255,255,.2); text-transform:uppercase; }
+  .amba-seam { position:absolute; left:0; right:0; top:50%; height:1px; background:rgba(255,255,255,.04); }
+  .amba-desk-label { font-size:10px; color:rgba(255,255,255,.3); letter-spacing:.08em; font-family:'JetBrains Mono',monospace; text-transform:uppercase; }
+
+  /* HDMI cable */
+  .cable-wrap { align-self:flex-end; width:90px; flex-shrink:0; }
+  .hdmi-cable { width:90px; height:80px; display:block; }
+
+  /* Presenter controls */
+  .presenter-controls { width:300px; background:var(--panel); backdrop-filter:blur(16px); border:1px solid var(--panel-border); border-radius:14px; padding:16px; font-size:13px; align-self:center; }
+  .presenter-controls h3 { margin:0 0 12px; font-size:16px; color:var(--text); }
+  .control-groups { display:flex; flex-direction:column; gap:12px; }
+  .control-group { display:flex; flex-direction:column; gap:6px; }
+  .control-group > span { color:var(--text-soft); font-size:10px; text-transform:uppercase; letter-spacing:.06em; }
+  .btn-grid { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+  .btn-row { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; }
+  .presenter-controls button { background:var(--surface); border:1px solid var(--panel-border); color:var(--text); border-radius:7px; padding:8px 10px; cursor:pointer; font-size:12px; text-align:center; line-height:1.3; transition: transform .2s var(--ease-spring), border-color .15s ease, color .15s ease; }
+  .presenter-controls button:hover { border-color:var(--gold); color:var(--gold-soft); transform:scale(1.03); }
+  .presenter-controls button:active { transform:scale(.97); }
+  .presenter-controls button.active-btn { border-color:var(--gold); color:var(--gold-soft); }
+  .ctrl-divider { height:1px; background:var(--panel-border); margin:2px 0; }
+  .exit-btn { width:100%; margin-top:10px; background:rgba(232,84,61,.16) !important; border-color:rgba(232,84,61,.4) !important; color:#FF8A65 !important; }
+</style>
+</head>
+<body>
+
+  <div class="aura-blob a"></div>
+  <div class="aura-blob b"></div>
+  <div class="aura-blob c"></div>
+
+  <div id="directions-page">
+    <h1>haelo — Interactive UI Demo</h1>
+    <p>A click-through prototype for presenting live. Nothing here calls a real backend — every state is simulated.</p>
+
+    <h2>Screen board</h2>
+    <div class="slideshow">
+      <div class="slide-frame">
+
+        <div class="slide" data-slide="1" onclick="goToSlide(1)">
+          <h3 class="slide-title">Permission</h3>
+          <div class="preview-zoom"><div class="frame-preview" style="display:flex;flex-direction:column;align-items:center;justify-content:center;color:#e8d8b4;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:30px;height:30px;"><path d="M4 8h3l1.6-2.2h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.4"/></svg>
+            <div style="font-size:9px;margin-top:6px;">Allow camera &amp; mic</div>
+          </div></div>
+        </div>
+
+        <div class="slide" data-slide="2" onclick="goToSlide(2)">
+          <h3 class="slide-title">Tell It The Product</h3>
+          <div class="preview-zoom"><div class="frame-preview" style="padding:8px;font-size:7px;color:#F5EFE4;background:#14120b;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
+            <div style="font-size:16px;margin-bottom:4px;">🔎</div>
+            <div style="margin-bottom:5px;">What are you setting up?</div>
+            <div style="background:rgba(255,255,255,.08);border-radius:4px;padding:3px 8px;margin-bottom:4px;">GoPro HERO12 Black</div>
+            <div style="color:#F3D477;">Searching manual online…</div>
+          </div></div>
+        </div>
+
+        <div class="slide" data-slide="3" onclick="goToSlide(3)">
+          <h3 class="slide-title">What is Friction?</h3>
+          <div class="preview-zoom"><div class="frame-preview" style="padding:8px;font-size:7px;color:#F5EFE4;background:#14120b;overflow:hidden;">
+            <div style="font-size:8px;margin-bottom:6px;font-weight:bold;">what is friction?</div>
+            <div style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:4px;padding:4px 5px;margin-bottom:3px;display:flex;align-items:center;gap:4px;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#F3D477" stroke-width="1.7" style="width:9px;height:9px;flex-shrink:0;"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+              <span style="font-weight:bold;">Vision</span><span style="color:#9C9186;margin-left:2px;">Can't find port</span>
+            </div>
+            <div style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:4px;padding:4px 5px;margin-bottom:3px;display:flex;align-items:center;gap:4px;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#F3D477" stroke-width="1.7" style="width:9px;height:9px;flex-shrink:0;"><rect x="4" y="6" width="16" height="12" rx="2"/><circle cx="12" cy="12" r="3.2"/></svg>
+              <span style="font-weight:bold;">Stability</span><span style="color:#9C9186;margin-left:2px;">Camera shake</span>
+            </div>
+            <div style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:4px;padding:4px 5px;margin-bottom:3px;display:flex;align-items:center;gap:4px;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#F3D477" stroke-width="1.7" style="width:9px;height:9px;flex-shrink:0;"><path d="M7.5 12.5V6a1.4 1.4 0 0 1 2.8 0v5.6M10.3 11.4V4.6a1.4 1.4 0 0 1 2.8 0v6.8M13.1 12V7a1.4 1.4 0 0 1 2.8 0v7.4"/></svg>
+              <span style="font-weight:bold;">Motor</span><span style="color:#9C9186;margin-left:2px;">Failed retries</span>
+            </div>
+            <div style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:4px;padding:4px 5px;display:flex;align-items:center;gap:4px;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#F3D477" stroke-width="1.7" style="width:9px;height:9px;flex-shrink:0;"><path d="M8.5 16c-2.2 0-4.3-2.2-4.3-5.4A5.8 5.8 0 0 1 10 4.8a5.8 5.8 0 0 1 5.8 5.8c0 2-1 2.9-1 4.6s.9 2.8-.8 3.8-2.9-.9-2.9-2.7"/></svg>
+              <span style="font-weight:bold;">Audio</span><span style="color:#9C9186;margin-left:2px;">Missed chime</span>
+            </div>
+            <div style="position:absolute;bottom:6px;left:6px;right:6px;display:flex;gap:3px;">
+              <div style="flex:1;background:rgba(255,255,255,.08);color:#F5EFE4;text-align:center;border-radius:4px;padding:2px 3px;">Continue</div>
+              <div style="flex:1;background:#E8B923;color:#1a1508;text-align:center;border-radius:4px;padding:2px 3px;font-weight:bold;">Customize</div>
+            </div>
+          </div></div>
+        </div>
+
+        <div class="slide" data-slide="4" onclick="goToSlide(4)">
+          <h3 class="slide-title">Live View</h3>
+          <div class="preview-zoom"><div class="frame-preview">
+            <div style="position:absolute;inset:0;background:linear-gradient(135deg,#F6D89C,#E8B96B);"></div>
+            <div style="position:absolute;left:22%;top:34%;width:34%;height:26%;background:rgba(20,15,8,.35);border:2px solid rgba(20,15,8,.55);border-radius:6px;"></div>
+            <div style="position:absolute;width:26px;height:26px;border:3px solid #E8B923;border-radius:50%;top:52px;left:66px;box-shadow:0 0 10px rgba(232,185,35,.6);"></div>
+            <div style="position:absolute;top:6px;left:6px;display:flex;gap:3px;">
+              <div style="width:12px;height:12px;border-radius:50%;background:rgba(20,17,10,.85);"></div>
+              <div style="width:12px;height:12px;border-radius:50%;background:rgba(20,17,10,.85);"></div>
+              <div style="width:12px;height:12px;border-radius:50%;background:rgba(20,17,10,.85);"></div>
+            </div>
+            <div style="position:absolute;top:6px;right:6px;width:56px;font-size:6px;color:#F3D477;text-align:right;background:rgba(20,17,10,.85);border-radius:4px;padding:3px;">2/5 Connect USB-C</div>
+            <div style="position:absolute;top:24px;left:6px;font-family:monospace;font-size:6px;color:#E8B923;line-height:1.5;">FRICTION 0.72<br>CONF 91%</div>
+            <div style="position:absolute;right:6px;bottom:32px;width:16px;height:21px;border-radius:3px;background:linear-gradient(160deg,#3a2f1c,#1c170e);border:1px solid rgba(255,253,246,.2);"></div>
+            <div style="position:absolute;left:0;right:0;bottom:0;height:26px;background:rgba(20,17,10,.92);border-top:1px solid rgba(255,255,255,.12);"></div>
+          </div></div>
+        </div>
+
+        <div class="slide" data-slide="5" onclick="goToSlide(5)">
+          <h3 class="slide-title">Sheet — Preview</h3>
+          <div class="preview-zoom"><div class="frame-preview">
+            <div style="position:absolute;inset:0;background:linear-gradient(135deg,#F6D89C,#E8B96B);opacity:.5;"></div>
+            <div style="position:absolute;top:6px;right:6px;width:34px;font-size:6px;color:#F3D477;text-align:right;background:rgba(20,17,10,.85);border-radius:4px;padding:3px;">● 2/5<br>Connect port</div>
+            <div style="position:absolute;left:0;right:0;bottom:0;top:78px;background:rgba(20,17,10,.92);border-top:1px solid rgba(255,255,255,.12);padding:8px;font-size:8px;color:#9C9186;">
+              <div style="color:#F5EFE4;text-align:center;margin-bottom:4px;">Step 2: Connect USB-C port</div>
+              <div style="background:rgba(255,255,255,.05);border-radius:4px;padding:4px;">
+                <div>Heard: "I can't see the port"</div>
+                <div style="color:#F3D477;">Analyzing frame…</div>
+              </div>
+            </div>
+          </div></div>
+        </div>
+
+        <div class="slide" data-slide="6" onclick="goToSlide(6)">
+          <h3 class="slide-title">Accessibility Toolbox</h3>
+          <div class="preview-zoom"><div class="frame-preview" style="padding:7px;font-size:6.5px;color:#F5EFE4;background:#14120b;">
+            <div style="color:#F3D477;font-weight:bold;margin-bottom:2px;">Vision</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">Touch Halo <span style="width:16px;height:8px;border-radius:5px;background:#E8B923;display:inline-block;"></span></div>
+            <div style="color:#F3D477;font-weight:bold;margin-bottom:2px;">Stability</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">Ghost Target <span style="width:16px;height:8px;border-radius:5px;background:rgba(255,255,255,.15);display:inline-block;"></span></div>
+            <div style="color:#F3D477;font-weight:bold;margin-bottom:2px;">Motor</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">Adapt Step <span style="width:16px;height:8px;border-radius:5px;background:rgba(255,255,255,.15);display:inline-block;"></span></div>
+            <div style="color:#F3D477;font-weight:bold;margin-bottom:2px;">Audio</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;">Echo Confirm <span style="width:16px;height:8px;border-radius:5px;background:rgba(255,255,255,.15);display:inline-block;"></span></div>
+          </div></div>
+        </div>
+
+        <div class="slide" data-slide="7" onclick="goToSlide(7)">
+          <h3 class="slide-title">Reconnecting</h3>
+          <div class="preview-zoom"><div class="frame-preview">
+            <div style="position:absolute;inset:0;background:linear-gradient(135deg,#F6D89C,#E8B96B);opacity:.4;"></div>
+            <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9px;color:#F5EFE4;">
+              <div style="width:16px;height:16px;border:3px solid rgba(255,255,255,.2);border-top-color:#E8B923;border-radius:50%;margin-bottom:6px;"></div>
+              Reconnecting…
+            </div>
+          </div></div>
+        </div>
+
+      </div>
+
+      <div class="slide-controls">
+        <button class="slide-nav-btn" onclick="prevSlide()" aria-label="Previous slide">◀</button>
+        <div class="slide-dots">
+          <span class="slide-dot active" onclick="goToSlide(1)"></span>
+          <span class="slide-dot" onclick="goToSlide(2)"></span>
+          <span class="slide-dot" onclick="goToSlide(3)"></span>
+          <span class="slide-dot" onclick="goToSlide(4)"></span>
+          <span class="slide-dot" onclick="goToSlide(5)"></span>
+          <span class="slide-dot" onclick="goToSlide(6)"></span>
+          <span class="slide-dot" onclick="goToSlide(7)"></span>
+        </div>
+        <button class="slide-nav-btn" onclick="nextSlide()" aria-label="Next slide">▶</button>
+      </div>
+      <div class="slide-counter"><span id="slide-current">1</span> / 7</div>
+    </div>
+
+    <div class="board-overview">
+      <div class="board-thumb" data-slide="1" onclick="goToSlide(1)">
+        <div class="frame-preview" style="display:flex;flex-direction:column;align-items:center;justify-content:center;color:#e8d8b4;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:30px;height:30px;"><path d="M4 8h3l1.6-2.2h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.4"/></svg>
+          <div style="font-size:9px;margin-top:6px;">Allow camera &amp; mic</div>
+        </div>
+        <div class="board-thumb-label">Permission</div>
+      </div>
+
+      <div class="board-thumb" data-slide="2" onclick="goToSlide(2)">
+        <div class="frame-preview" style="padding:8px;font-size:7px;color:#F5EFE4;background:#14120b;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
+          <div style="font-size:16px;margin-bottom:4px;">🔎</div>
+          <div style="margin-bottom:5px;">What are you setting up?</div>
+          <div style="background:rgba(255,255,255,.08);border-radius:4px;padding:3px 8px;margin-bottom:4px;">GoPro HERO12 Black</div>
+          <div style="color:#F3D477;">Searching manual online…</div>
+        </div>
+        <div class="board-thumb-label">Tell It The Product</div>
+      </div>
+
+      <div class="board-thumb" data-slide="3" onclick="goToSlide(3)">
+        <div class="frame-preview" style="padding:6px;font-size:7px;color:#F5EFE4;background:#14120b;overflow:hidden;">
+          <div style="font-size:7px;margin-bottom:4px;font-weight:bold;">what is friction?</div>
+          <div style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:3px;padding:3px 4px;margin-bottom:2px;display:flex;align-items:center;gap:3px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#F3D477" stroke-width="1.7" style="width:8px;height:8px;flex-shrink:0;"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+            <span style="font-weight:bold;">Vision</span>
+          </div>
+          <div style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:3px;padding:3px 4px;margin-bottom:2px;display:flex;align-items:center;gap:3px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#F3D477" stroke-width="1.7" style="width:8px;height:8px;flex-shrink:0;"><rect x="4" y="6" width="16" height="12" rx="2"/><circle cx="12" cy="12" r="3.2"/></svg>
+            <span style="font-weight:bold;">Stability</span>
+          </div>
+          <div style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:3px;padding:3px 4px;margin-bottom:2px;display:flex;align-items:center;gap:3px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#F3D477" stroke-width="1.7" style="width:8px;height:8px;flex-shrink:0;"><path d="M7.5 12.5V6a1.4 1.4 0 0 1 2.8 0v5.6M10.3 11.4V4.6a1.4 1.4 0 0 1 2.8 0v6.8M13.1 12V7a1.4 1.4 0 0 1 2.8 0v7.4"/></svg>
+            <span style="font-weight:bold;">Motor</span>
+          </div>
+          <div style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:3px;padding:3px 4px;display:flex;align-items:center;gap:3px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#F3D477" stroke-width="1.7" style="width:8px;height:8px;flex-shrink:0;"><path d="M8.5 16c-2.2 0-4.3-2.2-4.3-5.4A5.8 5.8 0 0 1 10 4.8a5.8 5.8 0 0 1 5.8 5.8c0 2-1 2.9-1 4.6s.9 2.8-.8 3.8-2.9-.9-2.9-2.7"/></svg>
+            <span style="font-weight:bold;">Audio</span>
+          </div>
+          <div style="position:absolute;bottom:5px;left:5px;right:5px;display:flex;gap:2px;">
+            <div style="flex:1;background:rgba(255,255,255,.08);text-align:center;border-radius:3px;padding:2px;">Continue</div>
+            <div style="flex:1;background:#E8B923;color:#1a1508;text-align:center;border-radius:3px;padding:2px;font-weight:bold;">Customize</div>
+          </div>
+        </div>
+        <div class="board-thumb-label">What is Friction?</div>
+      </div>
+
+      <div class="board-thumb" data-slide="4" onclick="goToSlide(4)">
+        <div class="frame-preview">
+          <div style="position:absolute;inset:0;background:linear-gradient(135deg,#F6D89C,#E8B96B);"></div>
+          <div style="position:absolute;left:22%;top:34%;width:34%;height:26%;background:rgba(20,15,8,.35);border:2px solid rgba(20,15,8,.55);border-radius:6px;"></div>
+          <div style="position:absolute;width:26px;height:26px;border:3px solid #E8B923;border-radius:50%;top:52px;left:66px;box-shadow:0 0 10px rgba(232,185,35,.6);"></div>
+          <div style="position:absolute;top:6px;left:6px;display:flex;gap:3px;">
+            <div style="width:12px;height:12px;border-radius:50%;background:rgba(20,17,10,.85);"></div>
+            <div style="width:12px;height:12px;border-radius:50%;background:rgba(20,17,10,.85);"></div>
+            <div style="width:12px;height:12px;border-radius:50%;background:rgba(20,17,10,.85);"></div>
+          </div>
+          <div style="position:absolute;top:6px;right:6px;width:56px;font-size:6px;color:#F3D477;text-align:right;background:rgba(20,17,10,.85);border-radius:4px;padding:3px;">2/5 Connect USB-C</div>
+          <div style="position:absolute;top:24px;left:6px;font-family:monospace;font-size:6px;color:#E8B923;line-height:1.5;">FRICTION 0.72<br>CONF 91%</div>
+          <div style="position:absolute;right:6px;bottom:32px;width:16px;height:21px;border-radius:3px;background:linear-gradient(160deg,#3a2f1c,#1c170e);border:1px solid rgba(255,253,246,.2);"></div>
+          <div style="position:absolute;left:0;right:0;bottom:0;height:26px;background:rgba(20,17,10,.92);border-top:1px solid rgba(255,255,255,.12);"></div>
+        </div>
+        <div class="board-thumb-label">Live View</div>
+      </div>
+
+      <div class="board-thumb" data-slide="5" onclick="goToSlide(5)">
+        <div class="frame-preview">
+          <div style="position:absolute;inset:0;background:linear-gradient(135deg,#F6D89C,#E8B96B);opacity:.5;"></div>
+          <div style="position:absolute;top:6px;right:6px;width:34px;font-size:6px;color:#F3D477;text-align:right;background:rgba(20,17,10,.85);border-radius:4px;padding:3px;">● 2/5<br>Connect port</div>
+          <div style="position:absolute;left:0;right:0;bottom:0;top:78px;background:rgba(20,17,10,.92);border-top:1px solid rgba(255,255,255,.12);padding:8px;font-size:8px;color:#9C9186;">
+            <div style="color:#F5EFE4;text-align:center;margin-bottom:4px;">Step 2: Connect USB-C port</div>
+            <div style="background:rgba(255,255,255,.05);border-radius:4px;padding:4px;">
+              <div>Heard: "I can't see the port"</div>
+              <div style="color:#F3D477;">Analyzing frame…</div>
+            </div>
+          </div>
+        </div>
+        <div class="board-thumb-label">Sheet — Preview</div>
+      </div>
+
+      <div class="board-thumb" data-slide="6" onclick="goToSlide(6)">
+        <div class="frame-preview" style="padding:7px;font-size:6.5px;color:#F5EFE4;background:#14120b;">
+          <div style="color:#F3D477;font-weight:bold;margin-bottom:2px;">Vision</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">Touch Halo <span style="width:16px;height:8px;border-radius:5px;background:#E8B923;display:inline-block;"></span></div>
+          <div style="color:#F3D477;font-weight:bold;margin-bottom:2px;">Stability</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">Ghost Target <span style="width:16px;height:8px;border-radius:5px;background:rgba(255,255,255,.15);display:inline-block;"></span></div>
+          <div style="color:#F3D477;font-weight:bold;margin-bottom:2px;">Motor</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">Adapt Step <span style="width:16px;height:8px;border-radius:5px;background:rgba(255,255,255,.15);display:inline-block;"></span></div>
+          <div style="color:#F3D477;font-weight:bold;margin-bottom:2px;">Audio</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">Echo Confirm <span style="width:16px;height:8px;border-radius:5px;background:rgba(255,255,255,.15);display:inline-block;"></span></div>
+        </div>
+        <div class="board-thumb-label">Accessibility Toolbox</div>
+      </div>
+
+      <div class="board-thumb" data-slide="7" onclick="goToSlide(7)">
+        <div class="frame-preview">
+          <div style="position:absolute;inset:0;background:linear-gradient(135deg,#F6D89C,#E8B96B);opacity:.4;"></div>
+          <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9px;color:#F5EFE4;">
+            <div style="width:16px;height:16px;border:3px solid rgba(255,255,255,.2);border-top-color:#E8B923;border-radius:50%;margin-bottom:6px;"></div>
+            Reconnecting…
+          </div>
+        </div>
+        <div class="board-thumb-label">Reconnecting</div>
+      </div>
+    </div>
+
+    <h2>Present mode</h2>
+    <ul>
+      <li>One monitor view — this is the only screen haelo runs on, no phone or laptop.</li>
+      <li>Dual camera layout: task cam fills the screen, face cam floats in an expandable corner.</li>
+      <li>Tap icons/caption in the mockup like a real user would.</li>
+      <li>Steps stay pinned top-right; the bottom sheet has 3 states — hidden, preview (live transcript), fully expanded — via drag, scroll, or Presenter Controls.</li>
+      <li>Presenter Controls trigger the stuff a backend would do automatically.</li>
+    </ul>
+
+    <button class="enter-btn" onclick="enterPresent()">Enter Present Mode →</button>
+  </div>
+
+  <div id="present-mode">
+    <div class="stage-wrapper">
+    <div class="stage">
+
+      <!-- Ambarella box + cable + monitor wrapped together so cable connects flush -->
+      <div class="monitor-section">
+
+        <div class="amba-wrap">
+          <div class="amba-box">
+            <div class="amba-vents">
+              <div class="amba-vent"></div>
+              <div class="amba-vent"></div>
+              <div class="amba-vent"></div>
+              <div class="amba-vent"></div>
+              <div class="amba-vent"></div>
+              <div class="amba-vent"></div>
+            </div>
+            <div class="amba-seam"></div>
+            <div class="amba-brand">AMBARELLA</div>
+            <div class="amba-led"></div>
+          </div>
+          <div class="amba-desk-label">Cooper Pro</div>
+        </div>
+
+        <!-- HDMI cable, SVG path goes from amba right-center to monitor bottom-left -->
+        <div class="cable-wrap">
+          <svg class="hdmi-cable" viewBox="0 0 90 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M0,50 C28,65 62,63 90,38" stroke="#2a1e10" stroke-width="5.5" stroke-linecap="round"/>
+            <path d="M0,50 C28,65 62,63 90,38" stroke="#3d2c16" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </div>
+
+        <div class="frame-block">
+        <div class="computer-frame">
+          <div class="computer-screen-bezel">
+            <div class="viewport">
+
+              <div class="screen active" data-scene="permission">
+                <div class="icon">
+                <svg class="perm-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 8h3l1.6-2.2h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/>
+                  <circle cx="12" cy="13.2" r="3.4"/>
+                </svg>
+              </div>
+                <h3>haelo needs camera &amp; microphone access</h3>
+                <p>Used to see what you're pointing at and hear your questions.</p>
+                <button onclick="showScene('product-id')">Allow Access</button>
+              </div>
+
+              <div class="screen" data-scene="product-id">
+                <div class="pid-icon">🔎</div>
+                <h3>what are you setting up?</h3>
+                <div class="sub">Tell haelo the product — it looks up the manual online and turns it into steps.</div>
+                <input type="text" class="pid-input" id="pidInput" placeholder="e.g. GoPro HERO12 Black" onkeydown="if(event.key==='Enter') submitProductInput()">
+                <div class="pid-presets">
+                  <button onclick="selectProduct('GoPro HERO12 Black')">GoPro HERO12 Black</button>
+                  <button onclick="selectProduct('Instax Mini 12')">Instax Mini 12</button>
+                  <button onclick="selectProduct('Soundcore Flare 2')">Soundcore Flare 2</button>
+                </div>
+                <button class="pid-voice" onclick="selectProduct('GoPro HERO12 Black', true)">🎤 Or just say it</button>
+                <div class="pid-status" id="pidStatus">
+                  <div class="spinner"></div>
+                  <span id="pidStatusText">Searching for manual online…</span>
+                </div>
+              </div>
+
+              <div class="screen" data-scene="capabilities">
+                <h3>what is friction?</h3>
+                <div class="sub">Tap a card to reveal haelo's response.</div>
+
+                <div class="friction-card" onclick="toggleFrictionCard(this)">
+                  <div class="fc-head"><div class="cap-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></div><h4>Vision</h4></div>
+                  <p>Can't find the port or read a label.</p>
+                  <div class="fc-signal">low_ocr_confidence · frustrated expression</div>
+                  <div class="fc-prompt">▸ tap for response</div>
+                  <div class="fc-reveal">
+                    <div class="fc-response"><p>→ Touch Halo: glowing overlay locks to the port, with a spoken hint.</p></div>
+                  </div>
+                </div>
+
+                <div class="friction-card" onclick="toggleFrictionCard(this)">
+                  <div class="fc-head"><div class="cap-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="2"/><circle cx="12" cy="12" r="3.2"/><path d="M9 6l1-2h4l1 2"/></svg></div><h4>Stability</h4></div>
+                  <p>Camera shake makes the target jump around.</p>
+                  <div class="fc-signal">high_motion_vector · frustrated expression</div>
+                  <div class="fc-prompt">▸ tap for response</div>
+                  <div class="fc-reveal">
+                    <div class="fc-response"><p>→ Ghost Target: marker locks to the last stable frame, ignoring the shake.</p></div>
+                  </div>
+                </div>
+
+                <div class="friction-card" onclick="toggleFrictionCard(this)">
+                  <div class="fc-head"><div class="cap-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 12.5V6a1.4 1.4 0 0 1 2.8 0v5.6M10.3 11.4V4.6a1.4 1.4 0 0 1 2.8 0v6.8M13.1 12V7a1.4 1.4 0 0 1 2.8 0v7.4M7.5 12.6a2.8 2.8 0 0 0-2.8 2.8c0 3 2.4 5.8 6.6 5.8s5.7-3.3 5.7-6.6v-2.7"/></svg></div><h4>Motor</h4></div>
+                  <p>Repeated failed attempts to plug, clip, or press.</p>
+                  <div class="fc-signal">retry_count ≥ 3 · frustrated expression</div>
+                  <div class="fc-prompt">▸ tap for response</div>
+                  <div class="fc-reveal">
+                    <div class="fc-response"><p>→ Adapt Step: shorter, plainer sub-steps, rewritten after repeated retries.</p></div>
+                  </div>
+                </div>
+
+                <div class="friction-card" onclick="toggleFrictionCard(this)">
+                  <div class="fc-head"><div class="cap-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 16c-2.2 0-4.3-2.2-4.3-5.4A5.8 5.8 0 0 1 10 4.8a5.8 5.8 0 0 1 5.8 5.8c0 2-1 2.9-1 4.6s.9 2.8-.8 3.8-2.9-.9-2.9-2.7"/><path d="M9 11.4a2 2 0 0 1 3-1.8"/></svg></div><h4>Audio</h4></div>
+                  <p>Missed a chime — a device sound you can't hear.</p>
+                  <div class="fc-signal">missed_tone_detection · frustrated expression</div>
+                  <div class="fc-prompt">▸ tap for response</div>
+                  <div class="fc-reveal">
+                    <div class="fc-response"><p>→ Echo Confirm: caption and flash confirm the sound, visually.</p></div>
+                  </div>
+                </div>
+
+                <div class="cap-actions">
+                  <button class="secondary" onclick="showScene('live')">Continue</button>
+                  <button class="primary" onclick="enterLiveAndOpenToolbox()">Customize now</button>
+                </div>
+              </div>
+
+              <div class="screen" data-scene="live">
+                <div class="cam-bg"></div>
+                <div class="scenario-rig">
+                  <svg class="scenario-svg" viewBox="0 0 400 260" preserveAspectRatio="none">
+                    <path class="scenario-cable-path" d="M 287,110 C 268,100 250,105 234,114"/>
+                  </svg>
+                  <div class="scenario-device">
+                    <svg viewBox="0 0 160 100" preserveAspectRatio="xMidYMid meet">
+                      <rect x="4" y="4" width="152" height="92" rx="16" class="dev-body"/>
+                      <circle cx="48" cy="50" r="28" class="dev-lens-ring"/>
+                      <circle cx="48" cy="50" r="16" class="dev-lens"/>
+                      <circle cx="41" cy="43" r="4" class="dev-lens-glint"/>
+                      <circle cx="130" cy="18" r="5" class="dev-led"/>
+                      <rect x="106" y="70" width="34" height="9" rx="3" class="dev-strap"/>
+                    </svg>
+                  </div>
+                  <div class="scenario-port">
+                    <span class="port-bracket tl"></span><span class="port-bracket tr"></span>
+                    <span class="port-bracket bl"></span><span class="port-bracket br"></span>
+                    <span class="port-slot"></span>
+                  </div>
+                  <div class="port-label">USB-C port</div>
+                  <div class="scenario-hand">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 12.5V6a1.4 1.4 0 0 1 2.8 0v5.6M10.3 11.4V4.6a1.4 1.4 0 0 1 2.8 0v6.8M13.1 12V7a1.4 1.4 0 0 1 2.8 0v7.4M7.5 12.6a2.8 2.8 0 0 0-2.8 2.8c0 3 2.4 5.8 6.6 5.8s5.7-3.3 5.7-6.6v-2.7"/></svg>
+                    <div class="scenario-connector"></div>
+                  </div>
+                </div>
+              <div class="halo-overlay"></div>
+              <div class="hud-reticle"><span class="hud-corner tl"></span><span class="hud-corner tr"></span><span class="hud-corner bl"></span><span class="hud-corner br"></span></div>
+              <div class="hud-readout">
+                <div class="hud-status-line"><span class="hud-dot"></span> ANALYZING</div>
+                <div>FRICTION <span class="hud-val hud-friction">0.42</span></div>
+                <div>CONF <span class="hud-val hud-conf">94%</span></div>
+                <div>LAT <span class="hud-val hud-lat">118ms</span></div>
+              </div>
+              <div class="echo-caption">✓ Pairing chime detected</div>
+
+                <div class="icon-row">
+                  <button class="icon-btn" onclick="openToolbox()" title="Accessibility toolbox"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="currentColor" stroke="none"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="currentColor" stroke="none"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="7" cy="18" r="2" fill="currentColor" stroke="none"/></svg></button>
+                  <button class="icon-btn listening" data-icon="mic" onclick="toggleMic()" title="Microphone"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="mic-pulse"></span></button>
+                  <button class="icon-btn" data-icon="volume" onclick="toggleVolume()" title="Sound"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9a4 4 0 0 1 0 6"/><path d="M19.5 7a8 8 0 0 1 0 10"/></svg></button>
+                  <button class="icon-btn" onclick="showScene('capabilities')" title="What can this do?"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><circle cx="12" cy="7.5" r="0.9" fill="currentColor" stroke="none"/></svg></button>
+                </div>
+
+                <div class="step-tracker" onclick="setSheetState('expanded')" title="Tap to see all steps">
+                  <div class="progress-ring"><div class="ring-fill"><div class="ring-hole"><span class="ring-label">2/5</span></div></div></div>
+                </div>
+
+                <div class="banner banner-colorprompt">
+                  <p>Want me to switch to high-contrast mode?</p>
+                  <div class="banner-actions">
+                    <button class="primary" onclick="acceptA11yPrompt()">Yes</button>
+                    <button onclick="hideBanners('colorprompt')">No</button>
+                    <button onclick="dontAskAgain()">Don't ask again</button>
+                  </div>
+                </div>
+                <div class="banner banner-reconnect">
+                  <div class="spinner"></div>
+                  <p>Reconnecting…</p>
+                </div>
+
+                <div class="toolbox">
+                  <div class="toolbox-panel">
+                    <h3>Accessibility Toolbox</h3>
+                    <div class="sub">Turn on whatever helps — these can be combined.</div>
+
+                    <div class="toolbox-section">
+                      <h4><svg class="tb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>Vision</h4>
+                      <div class="toolbox-option"><label>Touch Halo overlay<span class="hint">Glowing marker locks to the target when vision friction is detected</span></label><span class="toggle-switch"><input type="checkbox" class="toggle-touch-halo" onchange="onToggle('touch-halo', this.checked)"><span class="track"></span></span></div>
+                      <div class="toolbox-option"><label>High-contrast overlay<span class="hint">Bolder gold halo, higher contrast UI</span></label><span class="toggle-switch"><input type="checkbox" class="toggle-contrast" onchange="onToggle('contrast', this.checked)"><span class="track"></span></span></div>
+                      <div class="toolbox-option"><label>Larger text<span class="hint">Bigger captions, steps, and labels</span></label><span class="toggle-switch"><input type="checkbox" class="toggle-text-large" onchange="onToggle('text-large', this.checked)"><span class="track"></span></span></div>
+                      <div class="toolbox-option"><label>Audio-first guidance<span class="hint">Lean on spoken guidance over the visual halo</span></label><span class="toggle-switch"><input type="checkbox" class="toggle-audio-first" onchange="onToggle('audio-first', this.checked)"><span class="track"></span></span></div>
+                    </div>
+
+                    <div class="toolbox-section">
+                      <h4><svg class="tb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="2"/><circle cx="12" cy="12" r="3.2"/><path d="M9 6l1-2h4l1 2"/></svg>Stability</h4>
+                      <div class="toolbox-option"><label>Ghost Target overlay<span class="hint">Locks a steady target marker even if the camera shakes</span></label><span class="toggle-switch"><input type="checkbox" class="toggle-ghost-target" onchange="onToggle('ghost-target', this.checked)"><span class="track"></span></span></div>
+                      <div class="toolbox-option"><label>Wider target tolerance<span class="hint">Enlarges the hit area so aim doesn't need to be exact</span></label><span class="toggle-switch"><input type="checkbox" class="toggle-wide-target" onchange="onToggle('wide-target', this.checked)"><span class="track"></span></span></div>
+                    </div>
+
+                    <div class="toolbox-section">
+                      <h4><svg class="tb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 12.5V6a1.4 1.4 0 0 1 2.8 0v5.6M10.3 11.4V4.6a1.4 1.4 0 0 1 2.8 0v6.8M13.1 12V7a1.4 1.4 0 0 1 2.8 0v7.4M7.5 12.6a2.8 2.8 0 0 0-2.8 2.8c0 3 2.4 5.8 6.6 5.8s5.7-3.3 5.7-6.6v-2.7"/></svg>Motor</h4>
+                      <div class="toolbox-option"><label>Adapt Step (plainer sub-steps)<span class="hint">Rewrites the current step in shorter, simpler terms after repeated retries</span></label><span class="toggle-switch"><input type="checkbox" class="toggle-adapt-step" onchange="onToggle('adapt-step', this.checked)"><span class="track"></span></span></div>
+                      <div class="toolbox-option"><label>Bigger touch targets<span class="hint">Larger buttons and icons across the app</span></label><span class="toggle-switch"><input type="checkbox" class="toggle-big-targets" onchange="onToggle('big-targets', this.checked)"><span class="track"></span></span></div>
+                      <div class="toolbox-option"><label>Auto-expand step details<span class="hint">Skip the drag gesture — steps stay open</span></label><span class="toggle-switch"><input type="checkbox" class="toggle-auto-expand" onchange="onToggle('auto-expand', this.checked)"><span class="track"></span></span></div>
+                      <div class="toolbox-option"><label>Extra confirmation time<span class="hint">More time before an action times out</span></label><span class="toggle-switch"><input type="checkbox" class="toggle-extra-time" onchange="onToggle('extra-time', this.checked)"><span class="track"></span></span></div>
+                      <div class="toolbox-option"><label>Hands-free mode<span class="hint">Navigate entirely by voice after repeated retries</span></label><span class="toggle-switch"><input type="checkbox" class="toggle-handsfree" onchange="onToggle('handsfree', this.checked)"><span class="track"></span></span></div>
+                    </div>
+
+                    <div class="toolbox-section">
+                      <h4><svg class="tb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 16c-2.2 0-4.3-2.2-4.3-5.4A5.8 5.8 0 0 1 10 4.8a5.8 5.8 0 0 1 5.8 5.8c0 2-1 2.9-1 4.6s.9 2.8-.8 3.8-2.9-.9-2.9-2.7"/><path d="M9 11.4a2 2 0 0 1 3-1.8"/></svg>Audio</h4>
+                      <div class="toolbox-option"><label>Always-show captions<span class="hint">Caption bar stays visible and prominent</span></label><span class="toggle-switch"><input type="checkbox" class="toggle-captions-always" onchange="onToggle('captions-always', this.checked)"><span class="track"></span></span></div>
+                      <div class="toolbox-option"><label>Visual event flash (Echo Confirm)<span class="hint">A screen flash instead of relying on sound</span></label><span class="toggle-switch"><input type="checkbox" class="toggle-visual-flash" onchange="onToggle('visual-flash', this.checked)"><span class="track"></span></span></div>
+                      <div class="toolbox-option"><label>Vibration alerts<span class="hint">Device vibrates on step confirmation</span></label><span class="toggle-switch"><input type="checkbox" class="toggle-vibration" onchange="onToggle('vibration', this.checked)"><span class="track"></span></span></div>
+                    </div>
+
+                    <button class="toolbox-close" onclick="closeToolbox()">Done</button>
+                  </div>
+                </div>
+
+                <div class="audio-status">
+                  <div class="wave-bars"><span></span><span></span><span></span><span></span><span></span></div>
+                  <div class="audio-status-text">Listening…</div>
+                </div>
+
+                <div class="selfview" id="selfview" onclick="toggleSelfview()">
+                  <div class="selfview-live">Live</div>
+                  <div class="selfview-face"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3.5,23 C3.5,17.3 7.4,13.2 12,13.2 C16.6,13.2 20.5,17.3 20.5,23"/>
+                    <circle cx="12" cy="9" r="5"/>
+                    <circle cx="9.7" cy="8" r="0.9" fill="currentColor" stroke="none"/>
+                    <circle cx="14.3" cy="8" r="0.9" fill="currentColor" stroke="none"/>
+                    <path class="selfview-mouth" d="M9,11.5 Q12,10 15,11.5"/>
+                  </svg></div>
+                  <div class="selfview-label">Face cam</div>
+                  <div class="selfview-resize" id="selfviewResize"></div>
+                </div>
+
+                <div class="sheet" data-state="preview">
+                  <div class="sheet-handle"></div>
+                  <div class="sheet-caption" onclick="cycleSheetTap()">Step 2: Connect USB-C port</div>
+                  <div class="sheet-live">
+                    <div class="transcript">
+                      <div class="transcript-line">Heard: "I can't see the port"</div>
+                      <div class="transcript-line">Parsed intent → locate_port</div>
+                      <div class="transcript-line thinking">Analyzing frame…</div>
+                    </div>
+                  </div>
+                  <div class="sheet-details">
+                    <h4>Steps</h4>
+                    <ol class="step-list"></ol>
+                    <h4>From the manual</h4>
+                    <p class="manual-excerpt">"Locate the USB-C port on the rear panel, marked with a lightning icon."</p>
+                  </div>
+                </div>
+                <div class="sheet-hint">▲</div>
+              </div>
+
+            </div>
+          </div>
+          <div class="monitor-neck"></div>
+          <div class="computer-base"></div>
+        </div>
+      </div><!-- /.frame-block -->
+      </div><!-- /.monitor-section -->
+
+      <div class="presenter-controls">
+        <h3>Presenter Controls</h3>
+        <div class="control-groups">
+
+          <div class="control-group">
+            <span>Scenes</span>
+            <div class="btn-grid">
+              <button data-scene="permission" onclick="showScene('permission')">Permission</button>
+              <button data-scene="product-id" onclick="showScene('product-id')">Tell product</button>
+              <button data-scene="capabilities" onclick="showScene('capabilities')">What is Friction?</button>
+              <button data-scene="live" onclick="showScene('live')">Live view</button>
+            </div>
+          </div>
+
+          <div class="ctrl-divider"></div>
+
+          <div class="control-group">
+            <span>Detect friction</span>
+            <div class="btn-grid">
+              <button onclick="simulateDetection('vision')">👁 Vision</button>
+              <button onclick="simulateDetection('stability')">📷 Stability</button>
+              <button onclick="simulateDetection('motor')">✋ Motor</button>
+              <button onclick="simulateDetection('audio')">🔊 Audio</button>
+            </div>
+          </div>
+
+          <div class="ctrl-divider"></div>
+
+          <div class="control-group">
+            <span>Sheet</span>
+            <div class="btn-row">
+              <button onclick="setSheetState('hidden')">Hide</button>
+              <button onclick="setSheetState('preview')">Preview</button>
+              <button onclick="setSheetState('expanded')">Expand</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <span>Actions</span>
+            <div class="btn-row">
+              <button onclick="openToolbox()">Toolbox</button>
+              <button onclick="nextStep()">Next step</button>
+              <button onclick="simulateReconnect()">Reconnect</button>
+            </div>
+          </div>
+
+        </div>
+        <button class="exit-btn" onclick="exitPresent()">Exit Present Mode</button>
+      </div>
+
+    </div>
+    </div>
+  </div>
+
+<script>
+  const stepLabels = [
+    "Locate power cable",
+    "Connect USB-C port",
+    "Power on device",
+    "Confirm pairing beep",
+    "Finish setup"
+  ];
+  const stepLabelsSimple = [
+    "Find the power cable",
+    "Push the cable straight in — no twist",
+    "Press power, wait for the light",
+    "Wait for the beep",
+    "All done — check the light"
+  ];
+  const totalSteps = stepLabels.length;
+  let currentStep = 2;
+  let dontAsk = false;
+
+  const transcriptScript = [
+    ['Heard: "let\'s get started"', 'Parsed intent → begin_setup', 'Locating power cable…'],
+    ['Heard: "I can\'t see the port"', 'Parsed intent → locate_port', 'Analyzing frame…'],
+    ['Vision confidence: 0.91', 'Guidance → Touch Halo on USB-C port', 'Waiting for connection…'],
+    ['Heard: "is it plugged in?"', 'Parsed intent → confirm_step', 'Checking device state…'],
+    ['Listening for pairing chime…', 'Tone detected', 'Finalizing setup…']
+  ];
+
+  const frictionCategories = {
+    vision:    { toggle: 'touch-halo',   friction: 0.72, conf: 91, lines: ['Vision confidence: 0.91', 'Guidance → Touch Halo enabled on USB-C port'] },
+    stability: { toggle: 'ghost-target', friction: 0.68, conf: 88, lines: ['High camera motion vector detected', 'Guidance → Ghost Target locked to last stable frame'] },
+    motor:     { toggle: 'adapt-step',   friction: 0.81, conf: 95, lines: ['Retry count: 3 on current step', 'Guidance → Adapt Step: rewriting in plainer terms'] },
+    audio:     { toggle: 'visual-flash', friction: 0.55, conf: 93, lines: ['Missed pairing chime detected', 'Guidance → Echo Confirm: caption + flash shown'] }
+  };
+
+  let wheelCooldown = false;
+  const sheetOrder = ['hidden', 'preview', 'expanded'];
+  document.querySelectorAll('.viewport').forEach(vp => {
+    vp.addEventListener('wheel', (e) => {
+      if (wheelCooldown) return;
+      const sheet = document.querySelector('.sheet');
+      if (!sheet) return;
+      const idx = sheetOrder.indexOf(sheet.dataset.state);
+      if (e.deltaY < -15 && idx < sheetOrder.length - 1) {
+        setSheetState(sheetOrder[idx + 1]);
+        wheelCooldown = true; setTimeout(() => { wheelCooldown = false; }, 400);
+      } else if (e.deltaY > 15 && idx > 0) {
+        setSheetState(sheetOrder[idx - 1]);
+        wheelCooldown = true; setTimeout(() => { wheelCooldown = false; }, 400);
+      }
+    }, { passive: true });
+  });
+
+  let hudFriction = 0.12;
+  setInterval(() => {
+    hudFriction = Math.max(0.08, hudFriction * 0.82 + Math.random() * 0.02);
+    document.querySelectorAll('.hud-friction').forEach(el => { el.textContent = hudFriction.toFixed(2); });
+    document.querySelectorAll('.hud-lat').forEach(el => { el.textContent = Math.floor(Math.random() * 20 + 110) + 'ms'; });
+  }, 1800);
+
+  function showScene(id) {
+    document.querySelectorAll('.screen').forEach(s => {
+      s.classList.toggle('active', s.dataset.scene === id);
+    });
+    document.querySelectorAll('.presenter-controls [data-scene]').forEach(b => {
+      b.classList.toggle('active-btn', b.dataset.scene === id);
+    });
+  }
+
+  function setSheetState(state) {
+    document.querySelectorAll('.sheet').forEach(s => { s.dataset.state = state; });
+  }
+
+  function cycleSheetTap() {
+    const sheet = document.querySelector('.sheet');
+    const current = sheet ? sheet.dataset.state : 'preview';
+    setSheetState(current === 'expanded' ? 'preview' : (current === 'hidden' ? 'preview' : 'expanded'));
+  }
+
+  function toggleSelfview() {
+    const box = document.getElementById('selfview');
+    if (!box) return;
+    box.style.width = ''; box.style.height = '';
+    box.classList.toggle('expanded');
+  }
+
+  function setupSelfviewDrag() {
+    const box = document.getElementById('selfview');
+    const handle = document.getElementById('selfviewResize');
+    if (!box || !handle) return;
+    const MIN_W = 96, MIN_H = 126, MAX_W = 240, MAX_H = 314;
+    let dragging = false, moved = false, startX = 0, startY = 0, startW = 0, startH = 0;
+
+    handle.addEventListener('pointerdown', (e) => {
+      dragging = true; moved = false;
+      startX = e.clientX; startY = e.clientY;
+      const r = box.getBoundingClientRect();
+      startW = r.width; startH = r.height;
+      box.style.transition = 'none';
+      handle.setPointerCapture(e.pointerId);
+      e.stopPropagation();
+    });
+    handle.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = startX - e.clientX, dy = startY - e.clientY;
+      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+      box.style.width = Math.max(MIN_W, Math.min(MAX_W, startW + dx)) + 'px';
+      box.style.height = Math.max(MIN_H, Math.min(MAX_H, startH + dy)) + 'px';
+    });
+    function endDrag() {
+      if (!dragging) return;
+      dragging = false;
+      box.style.transition = '';
+      if (moved) {
+        const r = box.getBoundingClientRect();
+        box.classList.toggle('expanded', r.width > (MIN_W + MAX_W) / 2);
+      }
+      box.style.width = ''; box.style.height = '';
+    }
+    handle.addEventListener('pointerup', endDrag);
+    handle.addEventListener('pointercancel', endDrag);
+    handle.addEventListener('click', (e) => e.stopPropagation());
+  }
+  setupSelfviewDrag();
+
+  function setupSheetDrag() {
+    document.querySelectorAll('.sheet-handle').forEach(handle => {
+      let dragging = false;
+      let moved = false;
+      let startY = 0;
+      let startHeight = 0;
+      let sheetEl = null;
+
+      handle.addEventListener('pointerdown', (e) => {
+        sheetEl = handle.closest('.sheet');
+        if (!sheetEl) return;
+        dragging = true;
+        moved = false;
+        startY = e.clientY;
+        startHeight = sheetEl.getBoundingClientRect().height;
+        sheetEl.style.transition = 'none';
+        sheetEl.style.height = startHeight + 'px';
+        handle.setPointerCapture(e.pointerId);
+      });
+
+      handle.addEventListener('pointermove', (e) => {
+        if (!dragging || !sheetEl) return;
+        const deltaY = e.clientY - startY;
+        if (Math.abs(deltaY) > 4) moved = true;
+        const maxHeight = sheetEl.parentElement.getBoundingClientRect().height * 0.68;
+        const minHeight = 14;
+        let newHeight = startHeight - deltaY;
+        newHeight = Math.max(minHeight, Math.min(maxHeight, newHeight));
+        sheetEl.style.height = newHeight + 'px';
+      });
+
+      function endDrag() {
+        if (!dragging || !sheetEl) return;
+        dragging = false;
+        const containerHeight = sheetEl.parentElement.getBoundingClientRect().height;
+        const snaps = { hidden: 14, preview: 150, expanded: containerHeight * 0.68 };
+        // Read the dragged-to height before clearing the inline style that pinned it.
+        const finalHeight = sheetEl.getBoundingClientRect().height;
+        sheetEl.style.transition = '';
+        sheetEl.style.height = '';
+        let target = sheetEl.dataset.state;
+        if (moved) {
+          target = Object.keys(snaps).reduce((best, name) =>
+            Math.abs(finalHeight - snaps[name]) < Math.abs(finalHeight - snaps[best]) ? name : best, 'preview');
+        }
+        setSheetState(target);
+        sheetEl = null;
+      }
+      handle.addEventListener('pointerup', endDrag);
+      handle.addEventListener('pointercancel', endDrag);
+    });
+  }
+  setupSheetDrag();
+
+  function setupCursorGlow() {
+    document.querySelectorAll('.screen[data-scene="live"]').forEach(screen => {
+      const glow = document.createElement('div');
+      glow.className = 'cursor-glow';
+      screen.appendChild(glow);
+
+      let idleTimer = null;
+
+      screen.addEventListener('pointermove', (e) => {
+        const rect = screen.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        glow.style.left = x + 'px';
+        glow.style.top = y + 'px';
+        glow.classList.add('active');
+
+        const halo = screen.querySelector('.halo-overlay');
+        if (halo) {
+          const hr = halo.getBoundingClientRect();
+          const hx = hr.left + hr.width / 2 - rect.left;
+          const hy = hr.top + hr.height / 2 - rect.top;
+          const dist = Math.hypot(x - hx, y - hy);
+          glow.classList.toggle('near-halo', dist < hr.width * 1.4);
+        }
+
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(() => glow.classList.remove('active', 'near-halo'), 1500);
+      });
+
+      screen.addEventListener('pointerleave', () => {
+        clearTimeout(idleTimer);
+        glow.classList.remove('active', 'near-halo');
+      });
+    });
+  }
+  setupCursorGlow();
+
+  function onToggle(name, checked) {
+    document.getElementById('present-mode').classList.toggle(name + '-on', checked);
+    document.querySelectorAll('.toggle-' + name).forEach(cb => {
+      cb.checked = checked;
+      const row = cb.closest('.toolbox-option');
+      if (row) row.classList.remove('auto-set');
+    });
+    if (name === 'auto-expand') {
+      setSheetState(checked ? 'expanded' : 'preview');
+    }
+    if (name === 'adapt-step') {
+      renderStepLabels();
+    }
+  }
+
+  function autoEnableToggle(name) {
+    document.getElementById('present-mode').classList.add(name + '-on');
+    document.querySelectorAll('.toggle-' + name).forEach(cb => {
+      cb.checked = true;
+      const row = cb.closest('.toolbox-option');
+      if (row) row.classList.add('auto-set');
+    });
+    if (name === 'adapt-step') {
+      renderStepLabels();
+    }
+  }
+
+  function openToolbox() { document.querySelectorAll('.toolbox').forEach(t => t.classList.add('show')); }
+  function closeToolbox() { document.querySelectorAll('.toolbox').forEach(t => t.classList.remove('show')); }
+
+  function enterLiveAndOpenToolbox() { showScene('live'); openToolbox(); }
+
+  function selectProduct(name, viaVoice) {
+    if (!name) return;
+    const status = document.getElementById('pidStatus');
+    const statusText = document.getElementById('pidStatusText');
+    status.classList.add('show');
+    statusText.textContent = viaVoice ? `Heard: "it's a ${name}" — searching manual online…` : `Searching for "${name}" manual online…`;
+    setTimeout(() => {
+      statusText.textContent = `Found it — ${name} Quick Start Guide`;
+      setTimeout(() => showScene('capabilities'), 1000);
+    }, 1400);
+  }
+
+  function submitProductInput() {
+    const val = document.getElementById('pidInput').value.trim();
+    if (val) selectProduct(val);
+  }
+
+  function toggleFrictionCard(card) { card.classList.toggle('expanded'); }
+
+  const totalSlides = document.querySelectorAll('.slide').length;
+  let currentSlide = 1;
+
+  function showSlide(n) {
+    currentSlide = ((n - 1 + totalSlides) % totalSlides) + 1;
+    document.querySelectorAll('.slide').forEach(s => {
+      const idx = parseInt(s.dataset.slide, 10);
+      const diff = (idx - currentSlide + totalSlides) % totalSlides;
+      s.classList.remove('stack-0', 'stack-1', 'stack-2', 'stack-hidden');
+      if (diff === 0) s.classList.add('stack-0');
+      else if (diff === 1) s.classList.add('stack-1');
+      else if (diff === 2) s.classList.add('stack-2');
+      else s.classList.add('stack-hidden');
+    });
+    document.querySelectorAll('.slide-dot').forEach((d, i) => {
+      d.classList.toggle('active', i + 1 === currentSlide);
+    });
+    document.querySelectorAll('.board-thumb').forEach(t => {
+      t.classList.toggle('active-thumb', parseInt(t.dataset.slide, 10) === currentSlide);
+    });
+    document.getElementById('slide-current').textContent = currentSlide;
+  }
+  function nextSlide() { showSlide(currentSlide + 1); }
+  function prevSlide() { showSlide(currentSlide - 1); }
+  function goToSlide(n) { showSlide(n); }
+
+  showSlide(1);
+
+  document.addEventListener('keydown', (e) => {
+    if (document.getElementById('directions-page').style.display === 'none') return;
+    if (e.key === 'ArrowRight') nextSlide();
+    if (e.key === 'ArrowLeft') prevSlide();
+  });
+
+  function showBanners(kind) { document.querySelectorAll('.banner-' + kind).forEach(b => b.classList.add('show')); }
+  function hideBanners(kind) { document.querySelectorAll('.banner-' + kind).forEach(b => b.classList.remove('show')); }
+
+  function acceptA11yPrompt() {
+    onToggle('contrast', true);
+    onToggle('text-large', true);
+    hideBanners('colorprompt');
+  }
+
+  function dontAskAgain() {
+    dontAsk = true;
+    hideBanners('colorprompt');
+  }
+
+  function triggerColorPrompt() {
+    if (dontAsk) {
+      alert('Suppressed — user picked "Don\'t ask again" earlier this session.');
+      return;
+    }
+    showScene('live');
+    showBanners('colorprompt');
+  }
+
+  function simulateReconnect() {
+    showScene('live');
+    showBanners('reconnect');
+    setTimeout(() => hideBanners('reconnect'), 2500);
+  }
+
+  let micMuted = false;
+  let micDisconnected = false;
+
+  function toggleMic() {
+    micMuted = !micMuted;
+    document.querySelectorAll('.icon-btn[data-icon="mic"]').forEach(b => {
+      b.classList.toggle('muted', micMuted);
+      b.classList.toggle('listening', !micMuted && !micDisconnected);
+    });
+    updateAudioStatus();
+  }
+
+  function toggleMicDisconnected() {
+    micDisconnected = !micDisconnected;
+    document.querySelectorAll('.icon-btn[data-icon="mic"]').forEach(b => {
+      b.classList.toggle('listening', !micMuted && !micDisconnected);
+    });
+    updateAudioStatus();
+  }
+
+  function updateAudioStatus() {
+    document.querySelectorAll('.audio-status').forEach(el => {
+      el.classList.toggle('disconnected', micDisconnected);
+      el.classList.toggle('muted', micMuted && !micDisconnected);
+    });
+    document.querySelectorAll('.audio-status-text').forEach(t => {
+      t.textContent = micDisconnected
+        ? "⚠ No microphone detected — I can't hear you"
+        : (micMuted ? 'Microphone muted' : 'Listening…');
+    });
+  }
+
+  function toggleVolume() {
+    const first = document.querySelector('.icon-btn[data-icon="volume"]');
+    const willBeMuted = !first.classList.contains('muted');
+    document.querySelectorAll('.icon-btn[data-icon="volume"]').forEach(b => b.classList.toggle('muted', willBeMuted));
+    if (willBeMuted) { onToggle('captions-always', true); }
+  }
+
+  function nextStep() {
+    currentStep = currentStep < totalSteps ? currentStep + 1 : 1;
+    renderStep();
+
+    const pm = document.getElementById('present-mode');
+    if (pm.classList.contains('visual-flash-on')) {
+      document.querySelectorAll('.cam-bg').forEach(c => {
+        c.classList.add('flash-now');
+        setTimeout(() => c.classList.remove('flash-now'), 650);
+      });
+    }
+    if (pm.classList.contains('vibration-on')) {
+      document.querySelectorAll('.computer-screen-bezel').forEach(f => {
+        f.classList.add('shake-now');
+        setTimeout(() => f.classList.remove('shake-now'), 550);
+      });
+    }
+  }
+
+  function renderStepLabels() {
+    const adaptOn = document.getElementById('present-mode').classList.contains('adapt-step-on');
+    const pct = Math.round((currentStep / totalSteps) * 360);
+    document.querySelectorAll('.ring-fill').forEach(r => {
+      r.style.background = `conic-gradient(#E8B923 0deg ${pct}deg, rgba(255,255,255,.35) ${pct}deg 360deg)`;
+    });
+    document.querySelectorAll('.ring-label').forEach(r => { r.textContent = currentStep + '/' + totalSteps; });
+
+    document.querySelectorAll('.step-list').forEach(list => {
+      list.innerHTML = '';
+      stepLabels.forEach((label, i) => {
+        const li = document.createElement('li');
+        li.textContent = (adaptOn && i + 1 === currentStep) ? stepLabelsSimple[i] : label;
+        if (i + 1 < currentStep) li.classList.add('done');
+        if (i + 1 === currentStep) li.classList.add('current');
+        list.appendChild(li);
+      });
+    });
+
+    const currentLabel = adaptOn ? stepLabelsSimple[currentStep - 1] : stepLabels[currentStep - 1];
+    document.querySelectorAll('.sheet-caption').forEach(c => {
+      c.textContent = 'Step ' + currentStep + ': ' + currentLabel;
+    });
+  }
+
+  function renderTranscript() {
+    const lines = transcriptScript[(currentStep - 1) % transcriptScript.length];
+    document.querySelectorAll('.transcript').forEach(box => {
+      box.innerHTML = '';
+      lines.forEach((text, i) => {
+        const line = document.createElement('div');
+        line.className = 'transcript-line' + (i === lines.length - 1 ? ' thinking' : '');
+        line.textContent = text;
+        line.style.animationDelay = (i * 0.15) + 's';
+        box.appendChild(line);
+      });
+      box.scrollTop = box.scrollHeight;
+    });
+  }
+
+  function renderStep() {
+    renderStepLabels();
+    renderTranscript();
+  }
+
+  function logTranscriptLines(lines) {
+    document.querySelectorAll('.transcript').forEach(box => {
+      box.querySelectorAll('.transcript-line.thinking').forEach(el => el.classList.remove('thinking'));
+      lines.forEach((text, i) => {
+        const line = document.createElement('div');
+        line.className = 'transcript-line' + (i === lines.length - 1 ? ' thinking' : '');
+        line.textContent = text;
+        box.appendChild(line);
+      });
+      while (box.children.length > 8) box.removeChild(box.firstChild);
+      box.scrollTop = box.scrollHeight;
+    });
+  }
+
+  function pulseHud(friction, conf) {
+    hudFriction = friction;
+    document.querySelectorAll('.hud-friction').forEach(el => { el.textContent = friction.toFixed(2); });
+    document.querySelectorAll('.hud-conf').forEach(el => { el.textContent = conf + '%'; });
+  }
+
+  function playResponseFlourish(key) {
+    if (key === 'vision' || key === 'stability') {
+      document.querySelectorAll('.halo-overlay').forEach(h => {
+        h.classList.remove('seeking');
+        void h.offsetWidth;
+        h.classList.add('seeking');
+      });
+    }
+    if (key === 'stability') {
+      document.querySelectorAll('.scenario-rig').forEach(r => {
+        r.classList.add('shake-now');
+        setTimeout(() => r.classList.remove('shake-now'), 550);
+      });
+    }
+    if (key === 'motor') {
+      document.querySelectorAll('.sheet-caption').forEach(el => {
+        el.classList.remove('adapt-flash');
+        void el.offsetWidth;
+        el.classList.add('adapt-flash');
+      });
+    }
+    if (key === 'audio') {
+      document.querySelectorAll('.cam-bg').forEach(c => {
+        c.classList.add('flash-now');
+        setTimeout(() => c.classList.remove('flash-now'), 650);
+      });
+      document.querySelectorAll('.echo-caption').forEach(c => {
+        c.classList.add('show');
+        setTimeout(() => c.classList.remove('show'), 2600);
+      });
+    }
+  }
+
+  function simulateDetection(key) {
+    const cfg = frictionCategories[key];
+    if (!cfg) return;
+    showScene('live');
+    autoEnableToggle(cfg.toggle);
+    pulseHud(cfg.friction, cfg.conf);
+    logTranscriptLines(cfg.lines);
+    playResponseFlourish(key);
+  }
+
+  function voiceOverrideOff() {
+    const autoRows = document.querySelectorAll('.toolbox-option.auto-set');
+    if (!autoRows.length) {
+      logTranscriptLines(['Heard: "turn that off"', 'Nothing is currently auto-enabled']);
+      return;
+    }
+    autoRows.forEach(row => {
+      const cb = row.querySelector('input[type=checkbox]');
+      if (!cb) return;
+      onToggle(cb.className.replace('toggle-', ''), false);
+    });
+    logTranscriptLines(['Heard: "turn that off"', 'Parsed intent → disable_active_response', 'Reverted to manual control']);
+  }
+
+  function fitStage() {
+    const wrapper = document.querySelector('.stage-wrapper');
+    const stage = document.querySelector('.stage');
+    if (!wrapper || !stage) return;
+    stage.style.transform = 'none';
+    const available = wrapper.clientWidth - 8;
+    const natural = stage.scrollWidth;
+    const scale = Math.min(1, available / natural);
+    stage.style.transform = `scale(${scale})`;
+    wrapper.style.height = (stage.offsetHeight * scale) + 'px';
+  }
+  // Deliberately not re-fitting on window 'resize' — that event also fires when the
+  // user zooms with Cmd/Ctrl +/-, and re-fitting would fight the browser's own zoom.
+  // Fit is computed once when Present Mode opens instead.
+
+  function enterPresent() {
+    document.body.classList.add('present-active');
+    document.getElementById('directions-page').style.display = 'none';
+    document.getElementById('present-mode').style.display = 'flex';
+    showScene('permission');
+    renderStep();
+    requestAnimationFrame(fitStage);
+  }
+
+  function exitPresent() {
+    document.body.classList.remove('present-active');
+    document.getElementById('present-mode').style.display = 'none';
+    document.getElementById('directions-page').style.display = 'block';
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>haelo — friction, made visible</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0A0908; --bg2:#14120b;
+    --glass:rgba(255,255,255,.045); --glass-border:rgba(255,255,255,.1);
+    --text:#F5EFE4; --text-soft:#9C9186; --text-dim:#635B4F;
+    --gold:#E8B923; --gold-soft:#F3D477; --glow:rgba(232,185,35,.5);
+    --spring:cubic-bezier(.34,1.56,.64,1); --smooth:cubic-bezier(.22,1,.36,1);
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html { scroll-behavior:smooth; }
+  body { background:var(--bg); color:var(--text); font-family:'Inter',-apple-system,sans-serif; overflow-x:hidden; }
+  h1,h2,h3 { font-family:'Space Grotesk','Inter',sans-serif; }
+  .mono { font-family:'JetBrains Mono',monospace; }
+  ::selection { background:var(--gold); color:#1a1508; }
+  ::-webkit-scrollbar { width:9px; } ::-webkit-scrollbar-track{ background:var(--bg); }
+  ::-webkit-scrollbar-thumb{ background:#231f16; border-radius:6px; } ::-webkit-scrollbar-thumb:hover{ background:var(--gold); }
+  html{ scrollbar-color:#231f16 var(--bg); scrollbar-width:thin; }
+
+  body::before {
+    content:""; position:fixed; inset:0; z-index:1; pointer-events:none; opacity:.03; mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* Parallax ambient blobs */
+  .blob { position:fixed; border-radius:50%; filter:blur(90px); pointer-events:none; z-index:0; opacity:.5; }
+  .blob-a { width:600px; height:600px; background:radial-gradient(circle, rgba(232,185,35,.16), transparent 70%); top:-10%; left:-10%; }
+  .blob-b { width:500px; height:500px; background:radial-gradient(circle, rgba(232,185,35,.10), transparent 70%); bottom:0%; right:-5%; }
+
+  .scroll-rail { position:fixed; top:0; left:0; height:3px; background:linear-gradient(90deg,var(--gold),var(--gold-soft)); z-index:100; width:0%; box-shadow:0 0 14px var(--glow); }
+  .cursor-halo { position:fixed; top:0; left:0; width:34px; height:34px; border:1.5px solid var(--gold); border-radius:50%; pointer-events:none; z-index:90; transform:translate(-50%,-50%); opacity:0; transition:opacity .4s ease,width .35s var(--spring),height .35s var(--spring),border-color .3s ease; mix-blend-mode:screen; }
+  .cursor-halo.show { opacity:1; }
+  .cursor-halo.big { width:64px; height:64px; border-color:var(--gold-soft); }
+
+  nav.topnav { position:fixed; top:0; left:0; right:0; z-index:80; display:flex; align-items:center; justify-content:space-between; padding:22px 44px; mix-blend-mode:difference; }
+  .brand { font-size:16px; font-weight:700; }
+  .brand::before { content:"◉ "; color:var(--gold); }
+  .nav-chapter { font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:.08em; color:var(--text-soft); opacity:0; transition:opacity .3s ease; }
+  .nav-chapter.show { opacity:1; }
+  .nav-chapter .num { color:var(--gold); }
+
+  section { position:relative; padding:0 44px; z-index:2; }
+  .wrap { max-width:1120px; margin:0 auto; }
+
+  .reveal { opacity:0; transform:translateY(26px); transition:opacity .8s var(--smooth),transform .8s var(--smooth); }
+  .reveal.in { opacity:1; transform:translateY(0); }
+  .rd1.in{transition-delay:.08s;} .rd2.in{transition-delay:.16s;} .rd3.in{transition-delay:.24s;} .rd4.in{transition-delay:.32s;} .rd5.in{transition-delay:.4s;}
+  .load-in { opacity:0; transform:translateY(22px); filter:blur(6px); transition:opacity 1s var(--smooth),transform 1s var(--smooth),filter 1s var(--smooth); }
+  .load-in.in { opacity:1; transform:translateY(0); filter:blur(0); }
+
+  /* HERO */
+  .hero { min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+  .hook { position:relative; width:220px; height:150px; margin-top:32px; }
+  .hook-device { position:absolute; left:22%; top:26%; width:40%; height:30%; border:2px solid rgba(245,239,228,.3); border-radius:8px; }
+  .hook-port { position:absolute; right:6%; top:33%; width:9%; height:32%; background:rgba(232,185,35,.55); border-radius:2px; }
+  .hook-cable { position:absolute; width:5px; height:56px; background:rgba(245,239,228,.4); border-radius:3px; left:56%; bottom:8%; transform-origin:bottom center; animation:jit 2.4s ease-in-out infinite; }
+  .hook-tip { position:absolute; width:13px; height:13px; border-radius:3px; background:rgba(245,239,228,.55); left:56%; bottom:62%; transform:translateX(-50%); animation:jitTip 2.4s ease-in-out infinite; }
+  @keyframes jit { 0%,100%{transform:rotate(-9deg);} 25%{transform:rotate(11deg);} 50%{transform:rotate(-5deg);} 75%{transform:rotate(7deg);} }
+  @keyframes jitTip { 0%,100%{transform:translate(-50%,0) rotate(-7deg);} 25%{transform:translate(-62%,-4px) rotate(11deg);} 50%{transform:translate(-38%,2px) rotate(-5deg);} 75%{transform:translate(-58%,-2px) rotate(7deg);} }
+  .hook-counter { position:absolute; bottom:0; left:0; right:0; text-align:center; font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--gold-soft); }
+  .hook-counter .n { font-size:15px; font-weight:700; color:var(--gold); }
+  .hook-lock { position:absolute; width:22px; height:22px; border-radius:50%; border:2px solid var(--gold); left:56%; bottom:66%; transform:translate(-50%,50%) scale(.6); opacity:0; pointer-events:none; }
+  .hook-lock.pulse { animation: hookLockPulse .9s var(--smooth); }
+  @keyframes hookLockPulse {
+    0% { opacity:0; transform:translate(-50%,50%) scale(.5); box-shadow:0 0 0 transparent; }
+    40% { opacity:1; transform:translate(-50%,50%) scale(1.15); box-shadow:0 0 22px var(--glow); }
+    100% { opacity:0; transform:translate(-50%,50%) scale(1.5); box-shadow:0 0 0 transparent; }
+  }
+
+  /* Ambient drifting particles */
+  .particle-field { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:0; }
+  .particle { position:absolute; width:4px; height:4px; border-radius:50%; background:var(--gold-soft); opacity:0; filter:blur(.5px); animation: particleDrift linear infinite; }
+  .particle.p1 { left:12%; top:78%; animation-duration:9s; animation-delay:.2s; }
+  .particle.p2 { left:24%; top:34%; animation-duration:12s; animation-delay:2s; }
+  .particle.p3 { left:68%; top:64%; animation-duration:10s; animation-delay:1s; }
+  .particle.p4 { left:82%; top:26%; animation-duration:14s; animation-delay:3.5s; }
+  .particle.p5 { left:50%; top:84%; animation-duration:11s; animation-delay:.8s; }
+  @keyframes particleDrift {
+    0% { transform:translate(0,0); opacity:0; }
+    10% { opacity:.55; }
+    50% { transform:translate(14px,-60px); opacity:.35; }
+    90% { opacity:0; }
+    100% { transform:translate(-8px,-120px); opacity:0; }
+  }
+
+  .hero-brand { font-family:'Space Grotesk','Inter',sans-serif; font-size:clamp(56px,12vw,150px); font-weight:700; letter-spacing:-.03em; line-height:1; }
+  .hero-brand-dot { color:var(--gold); margin-right:.1em; display:inline-block; }
+  .scroll-cue { position:absolute; bottom:40px; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:8px; color:var(--text-soft); font-size:11px; letter-spacing:.1em; text-transform:uppercase; }
+  .scroll-cue .line { width:1px; height:32px; background:linear-gradient(var(--gold),transparent); animation:pulse 1.8s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:.3;} 50%{opacity:1;} }
+
+  /* CONCEPT REVEAL */
+  .concept { min-height:60vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+  .concept h2 { font-size:clamp(30px,4.6vw,52px); font-weight:600; letter-spacing:-.01em; max-width:820px; line-height:1.18; }
+  .concept .define { display:block; margin-top:16px; color:var(--gold); font-family:'JetBrains Mono',monospace; font-size:14px; }
+
+  .gap-diagram { margin-top:34px; display:flex; align-items:center; justify-content:center; }
+  .gap-node { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+  .gap-node-a { background:var(--gold); box-shadow:0 0 10px var(--glow); }
+  .gap-node-b { background:transparent; border:2px solid var(--text-dim); }
+  .gap-track { position:relative; width:200px; height:2px; margin:0 12px; background-image:linear-gradient(90deg, var(--glass-border) 50%, transparent 50%); background-size:10px 2px; }
+  .gap-pulse { position:absolute; top:50%; left:0; width:8px; height:8px; border-radius:50%; background:var(--gold-soft); box-shadow:0 0 8px var(--glow); transform:translate(0,-50%); animation:gapCross 2.8s ease-in-out infinite; }
+  @keyframes gapCross {
+    0% { left:0; opacity:0; }
+    8% { opacity:1; }
+    46% { left:calc(100% - 8px); opacity:1; }
+    54% { opacity:0; }
+    100% { left:calc(100% - 8px); opacity:0; }
+  }
+
+  /* GLASS + SPOTLIGHT */
+  .glass { position:relative; background:linear-gradient(160deg, var(--glass), rgba(255,255,255,.015)); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); border:1px solid var(--glass-border); border-radius:22px; overflow:hidden; transition:border-color .3s ease, transform .35s var(--spring), box-shadow .35s ease; }
+  .glass::before { content:""; position:absolute; inset:0; opacity:0; transition:opacity .35s ease; background:radial-gradient(220px circle at var(--mx,50%) var(--my,50%), rgba(232,185,35,.16), transparent 70%); pointer-events:none; }
+  .glass:hover { border-color:rgba(232,185,35,.4); transform:translateY(-4px); box-shadow:0 20px 50px rgba(0,0,0,.35), 0 0 0 1px rgba(232,185,35,.08); }
+  .glass:hover::before { opacity:1; }
+
+  /* HARDWARE RIG */
+  .hardware { min-height:80vh; display:flex; align-items:center; justify-content:center; padding-top:80px; padding-bottom:80px; }
+  .hardware h2 { font-size:clamp(28px,4vw,44px); font-weight:600; }
+  .hardware p { margin:16px auto 0; color:var(--text-soft); font-size:15px; max-width:440px; }
+  .rig { position:relative; width:100%; max-width:900px; height:260px; margin:56px auto 0; }
+  .rig-svg { position:absolute; inset:0; width:100%; height:100%; }
+  .rig-line { fill:none; stroke:var(--glass-border); stroke-width:1.5; stroke-dasharray:500; stroke-dashoffset:500; transition:stroke-dashoffset 1.2s var(--smooth), stroke .4s ease; }
+  .rig.lit .rig-line { stroke-dashoffset:0; }
+  .rig.lit .rig-line[data-r="0"] { transition-delay:.1s; } .rig.lit .rig-line[data-r="1"] { transition-delay:.25s; }
+  .rig.lit .rig-line[data-r="2"] { transition-delay:.4s; } .rig.lit .rig-line[data-r="3"] { transition-delay:.55s; }
+  .rig.lit .rig-line { stroke:var(--gold); }
+  .rig-hub { position:absolute; left:50%; top:14px; transform:translateX(-50%); width:72px; height:72px; border-radius:20px; background:var(--glass); backdrop-filter:blur(14px); border:1.5px solid var(--glass-border); display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; letter-spacing:.04em; transition:border-color .4s ease, box-shadow .4s ease; z-index:2; }
+  .rig.lit .rig-hub { border-color:var(--gold); box-shadow:0 0 30px var(--glow); }
+  .rig-node { position:absolute; top:196px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:10px; opacity:.3; transition:opacity .5s ease; }
+  .rig.lit .rig-node { opacity:1; }
+  .rig-dot { width:50px; height:50px; border-radius:50%; border:1.5px solid var(--glass-border); background:var(--glass); backdrop-filter:blur(10px); display:flex; align-items:center; justify-content:center; color:var(--gold); transition:border-color .4s ease, box-shadow .4s ease; }
+  .rig-dot svg { width:20px; height:20px; }
+  .rig.lit .rig-dot { border-color:var(--gold); box-shadow:0 0 18px var(--glow); }
+  .rig-lbl { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--text-soft); letter-spacing:.05em; }
+
+  /* BENTO */
+  .bento-label { text-align:center; margin-bottom:50px; }
+  .bento-label h2 { font-size:clamp(28px,4vw,44px); font-weight:600; }
+  .bento-sub { margin-top:10px; color:var(--text-soft); font-size:14px; max-width:560px; margin-left:auto; margin-right:auto; line-height:1.55; }
+  .bento { display:grid; grid-template-columns:repeat(3, 1fr); grid-auto-rows:190px; gap:18px; max-width:1120px; margin:0 auto; }
+  .bento-cell { padding:30px; display:flex; flex-direction:column; justify-content:flex-end; }
+  .bento-cell[data-jump] { cursor:pointer; }
+  .bento-cell.lead { grid-column:span 2; grid-row:span 2; justify-content:flex-end; position:relative; overflow:hidden; }
+  .lead-orb { position:absolute; width:120px; height:120px; border-radius:50%; border:2px solid var(--gold); top:26px; right:34px; opacity:.5; animation:orbFloat 5s ease-in-out infinite, orbGlow 3s ease-in-out infinite; }
+  @keyframes orbFloat { 0%,100%{ transform:translate(0,0); } 50%{ transform:translate(-10px,10px); } }
+  @keyframes orbGlow { 0%,100%{ box-shadow:0 0 30px var(--glow); } 50%{ box-shadow:0 0 55px var(--glow); } }
+  .bento-cell.stat { align-items:center; justify-content:center; text-align:center; }
+  .bento-cell.stat:hover { transform:none; box-shadow:none; border-color:var(--glass-border); }
+  .bento-cell.stat:hover::before { opacity:0; }
+  .bento-icon { width:34px; height:34px; color:var(--gold); margin-bottom:14px; }
+  .bento-icon svg { width:100%; height:100%; }
+  .bento-cell.lead .bento-icon { width:46px; height:46px; }
+  .bento-cell:not(.lead):not(.stat) .bento-icon { animation: iconFloat 3.4s ease-in-out infinite; }
+  .bento-cell.rd2 .bento-icon { animation-delay:.2s; }
+  .bento-cell.rd3 .bento-icon { animation-delay:.5s; }
+  .bento-cell.rd4 .bento-icon { animation-delay:.8s; }
+  @keyframes iconFloat { 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-5px); } }
+  .bento-tag { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--text-soft); letter-spacing:.1em; text-transform:uppercase; margin-bottom:6px; }
+  .bento-title { font-size:20px; font-weight:600; }
+  .bento-cell.lead .bento-title { font-size:28px; }
+  .bento-desc { margin-top:8px; font-size:13px; color:var(--text-soft); line-height:1.5; max-width:280px; }
+  .bento-stat-n { font-size:40px; font-weight:700; color:var(--gold); font-family:'Space Grotesk',sans-serif; }
+  .bento-stat-lbl { margin-top:6px; font-size:11px; color:var(--text-soft); font-family:'JetBrains Mono',monospace; letter-spacing:.06em; text-align:center; }
+
+  /* PINNED DEEP DIVE */
+  .deep-wrap { height:525vh; position:relative; }
+  .deep-stage { position:sticky; top:0; height:100vh; display:flex; align-items:center; overflow:hidden; }
+  .deep-rail { position:absolute; left:44px; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; gap:26px; z-index:5; }
+  .deep-rail-item { display:flex; align-items:center; gap:10px; cursor:pointer; }
+  .deep-rail-dot { width:8px; height:8px; border-radius:50%; background:var(--glass-border); transition:background .3s ease,transform .3s var(--spring); flex-shrink:0; }
+  .deep-rail-item.active .deep-rail-dot { background:var(--gold); transform:scale(1.6); }
+  .deep-rail-lbl { font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.08em; color:var(--text-soft); opacity:0; transform:translateX(-6px); transition:opacity .3s ease,color .3s ease,transform .3s ease; white-space:nowrap; }
+  .deep-rail-item.active .deep-rail-lbl,.deep-rail-item:hover .deep-rail-lbl { opacity:1; transform:translateX(0); color:var(--gold-soft); }
+
+  .deep-panel { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; opacity:0; transition:opacity .5s var(--smooth); pointer-events:none; }
+  .deep-panel.active { opacity:1; pointer-events:auto; }
+  .dp-grid { display:grid; grid-template-columns:.9fr 1.1fr; gap:70px; align-items:center; max-width:1080px; padding:0 44px 0 120px; }
+  .dp-icon { width:56px; height:56px; color:var(--gold); }
+  .dp-icon svg { width:100%; height:100%; }
+  .dp-tag { font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--text-soft); margin:18px 0 8px; }
+  .dp-title { font-size:clamp(28px,3.6vw,42px); font-weight:700; }
+  .dp-desc { margin-top:14px; color:var(--text-soft); font-size:15px; line-height:1.65; max-width:420px; }
+  .dp-signal { margin-top:16px; font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--gold-soft); }
+  .dp-demo { position:relative; aspect-ratio:4/3; padding:0; }
+  .dp-demo-bg { position:absolute; inset:0; background:linear-gradient(135deg,#F6D89C,#E8B96B); }
+  .dp-device { position:absolute; left:26%; top:30%; width:38%; height:24%; border:2px solid rgba(74,59,36,.35); border-radius:8px; }
+  .dp-port { position:absolute; right:-5%; top:36%; width:9%; height:26%; background:rgba(74,59,36,.45); border-radius:2px; }
+  .face-inset { position:absolute; right:14px; bottom:90px; width:46px; height:60px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; z-index:4; border-radius:8px; background:linear-gradient(160deg, var(--bg2), var(--bg)); border:1px solid rgba(255,253,246,.15); transition:border-color .5s ease .3s; }
+  .face-inset svg { width:20px; height:20px; color:var(--text); opacity:.85; transition:color .5s ease .3s; }
+  .deep-panel.active .face-inset { border-color:rgba(232,185,35,.5); }
+  .deep-panel.active .face-inset svg { color:var(--gold); }
+  .face-mouth { d:path("M9,11.5 Q12,10 15,11.5"); transition:d .6s ease .3s; }
+  .deep-panel.active .face-mouth { d:path("M9,10.3 Q12,12.3 15,10.3"); }
+  .face-inset-lbl { font-family:'JetBrains Mono',monospace; font-size:7px; color:rgba(255,253,246,.65); letter-spacing:.03em; }
+  .dp-response { position:absolute; bottom:18px; left:18px; right:18px; padding:12px 14px; border-radius:12px; background:rgba(232,185,35,.08); border:1px solid rgba(232,185,35,.25); font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--gold-soft); opacity:0; transform:translateY(10px); transition:opacity .4s var(--smooth) .3s,transform .4s var(--smooth) .3s; }
+  .deep-panel.active .dp-response { opacity:1; transform:translateY(0); }
+
+  .demo-halo { position:absolute; width:64px; height:64px; border-radius:50%; border:3px solid var(--gold); top:33%; left:58%; opacity:0; transition:opacity .5s ease .2s,box-shadow .5s ease .2s; }
+  .deep-panel.active .demo-halo { opacity:1; box-shadow:0 0 30px var(--glow); }
+  .demo-ghost { position:absolute; width:64px; height:64px; border-radius:50%; border:3px dashed var(--gold-soft); top:33%; left:55%; opacity:0; }
+  .deep-panel.active .demo-ghost { opacity:.9; animation:drift 3s ease-in-out infinite; }
+  @keyframes drift { 0%,100%{transform:translate(0,0);} 50%{transform:translate(10px,-6px);} }
+  .demo-ghost-lock { position:absolute; width:64px; height:64px; border-radius:50%; border:3px solid var(--gold); top:33%; left:58%; opacity:0; }
+  .deep-panel.active .demo-ghost-lock { opacity:.5; animation:lockin 3s ease-in-out infinite; }
+  @keyframes lockin { 0%,20%{opacity:0;} 30%,100%{opacity:.55;} }
+  .demo-steps { position:absolute; top:20%; left:10%; right:10%; font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--text-soft); line-height:2.3; }
+  .demo-steps .simplified { color:var(--gold-soft); opacity:0; transform:translateX(-8px); transition:opacity .4s ease .3s,transform .4s ease .3s; }
+  .deep-panel.active .demo-steps .simplified { opacity:1; transform:translateX(0); }
+  .demo-flash { position:absolute; inset:0; background:var(--gold); opacity:0; }
+  .deep-panel.active .demo-flash { animation:flash 2.5s ease .4s infinite; }
+  @keyframes flash { 0%,90%,100%{opacity:0;} 92%{opacity:.45;} 94%{opacity:0;} }
+  .demo-caption { position:absolute; top:18px; left:18px; right:18px; font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--gold-soft); opacity:0; transition:opacity .4s ease .5s; }
+  .deep-panel.active .demo-caption { opacity:1; }
+
+  /* MECHANISM */
+  .mechanism { min-height:90vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding-top:80px; padding-bottom:80px; }
+  .mechanism h2 { font-size:clamp(28px,4vw,46px); font-weight:600; margin-bottom:14px; }
+  .mechanism-sub { color:var(--text-soft); font-size:14px; max-width:480px; margin:0 auto 46px; line-height:1.55; }
+  .diagram { position:relative; width:100%; max-width:900px; height:180px; }
+  .diagram svg { width:100%; height:100%; overflow:visible; }
+  .diagram-path { fill:none; stroke:var(--gold); stroke-width:1.5; stroke-dasharray:1200; stroke-dashoffset:1200; transition:stroke-dashoffset 2s var(--smooth); }
+  .diagram.lit .diagram-path { stroke-dashoffset:0; }
+  .dnode { position:absolute; top:50%; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; gap:12px; opacity:.25; transition:opacity .4s ease; }
+  .dnode.lit { opacity:1; }
+  .dnode .dot { width:54px; height:54px; border-radius:50%; border:1.5px solid var(--glass-border); background:var(--glass); backdrop-filter:blur(10px); display:flex; align-items:center; justify-content:center; transition:border-color .4s ease,box-shadow .4s ease; }
+  .dnode.lit .dot { border-color:var(--gold); box-shadow:0 0 24px var(--glow); }
+  .dnode.lit.final .dot { animation:finalpulse 2s ease-in-out infinite; }
+  @keyframes finalpulse { 0%,100%{box-shadow:0 0 24px var(--glow);} 50%{box-shadow:0 0 42px var(--glow);} }
+  .dnode .lbl { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--text-soft); letter-spacing:.03em; white-space:nowrap; }
+
+  /* CLOSE */
+  .closing { min-height:80vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+  .closing h2 { font-size:clamp(32px,5.2vw,60px); font-weight:700; letter-spacing:-.02em; max-width:760px; line-height:1.12; }
+  .closing h2 .accent { color:var(--gold); font-style:italic; }
+  .closing p { margin-top:20px; color:var(--text-soft); font-size:16px; max-width:460px; }
+  .cta { margin-top:38px; padding:36px 60px; position:relative; }
+  .cta button { position:relative; background:var(--gold); color:#1a1508; border:none; padding:22px 56px; border-radius:60px; font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:22px; letter-spacing:-.01em; cursor:pointer; display:inline-flex; align-items:center; gap:0px; transition:transform .25s var(--spring),box-shadow .3s ease,padding .35s var(--spring),gap .35s var(--spring); box-shadow:0 12px 40px var(--glow); overflow:hidden; }
+  .cta button .arrow { max-width:0; opacity:0; overflow:hidden; transition:max-width .35s var(--spring),opacity .3s ease; }
+  .cta button:hover { box-shadow:0 18px 56px var(--glow); padding:22px 56px 22px 60px; gap:10px; }
+  .cta button:hover .arrow { max-width:24px; opacity:1; }
+  .signoff { margin-top:90px; padding:28px 0; border-top:1px solid var(--glass-border); width:100%; text-align:center; color:var(--text-dim); font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:.06em; }
+
+  /* CONSISTENCY / REALITY CHECK demo (5th panel) */
+  .demo-claim-bubble { position:absolute; top:20px; left:18px; padding:7px 11px; border-radius:10px; font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--text-soft); background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.1); white-space:nowrap; opacity:0; transform:translateY(-6px); transition:opacity .4s var(--smooth) .2s, transform .4s var(--smooth) .2s; }
+  .deep-panel.active .demo-claim-bubble { opacity:1; transform:translateY(0); }
+  .demo-port-empty { background:rgba(10,5,0,.25) !important; border:2px dashed rgba(232,185,35,.5) !important; border-radius:2px !important; }
+  .demo-reality-mark { position:absolute; right:-2%; top:25%; width:44px; height:44px; border-radius:50%; border:3px solid var(--gold); background:rgba(232,185,35,.1); opacity:0; transition:opacity .5s ease .5s; }
+  .deep-panel.active .demo-reality-mark { opacity:1; animation:realityPulse 2.2s ease-in-out .5s infinite; }
+  @keyframes realityPulse { 0%,100%{box-shadow:0 0 14px var(--glow);} 50%{box-shadow:0 0 34px var(--glow), inset 0 0 10px var(--glow);} }
+
+  /* ASL / ACCESSIBILITY callout in mechanism section */
+  .access-strip { margin-top:36px; display:flex; gap:18px; justify-content:center; flex-wrap:wrap; }
+  .access-chip { display:flex; align-items:center; gap:8px; padding:10px 18px; border-radius:40px; background:var(--glass); border:1px solid var(--glass-border); font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--text-soft); letter-spacing:.06em; transition:border-color .3s ease, color .3s ease; }
+  .access-chip:hover { border-color:rgba(232,185,35,.35); color:var(--text); }
+  .access-chip svg { width:14px; height:14px; color:var(--gold); flex-shrink:0; }
+
+  @media (max-width:760px) {
+    .bento { grid-template-columns:1fr 1fr; }
+    .bento-cell.lead { grid-column:span 2; }
+    .dp-grid { grid-template-columns:1fr; padding-left:44px; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="blob blob-a"></div>
+  <div class="blob blob-b"></div>
+  <div class="scroll-rail" id="scrollRail"></div>
+  <div class="cursor-halo" id="cursorHalo"></div>
+  <nav class="topnav"><span class="brand">haelo</span><span class="nav-chapter" id="navChapter"><span class="num">01</span> / 07 — Intro</span></nav>
+
+  <section class="hero" data-chapter="Intro">
+    <div class="particle-field" aria-hidden="true"><span class="particle p1"></span><span class="particle p2"></span><span class="particle p3"></span><span class="particle p4"></span><span class="particle p5"></span></div>
+    <div class="hero-brand load-in"><span class="hero-brand-dot">◉</span>haelo</div>
+    <div class="hook load-in" style="transition-delay:.15s">
+      <div class="hook-device"></div>
+      <div class="hook-port"></div>
+      <div class="hook-cable"></div>
+      <div class="hook-tip"></div>
+      <div class="hook-lock" id="hookLock"></div>
+      <div class="hook-counter">attempt <span class="n" id="attemptN">1</span></div>
+    </div>
+    <div class="scroll-cue"><span>scroll</span><span class="line"></span></div>
+  </section>
+
+  <section class="concept" data-chapter="What is Friction?">
+    <div class="wrap">
+      <h2 class="reveal">Friction is the gap between what a system expects of you<span class="define">— and what you can actually do.</span></h2>
+      <div class="gap-diagram reveal rd1" aria-hidden="true">
+        <span class="gap-node gap-node-a"></span>
+        <span class="gap-track"><span class="gap-pulse"></span></span>
+        <span class="gap-node gap-node-b"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="hardware" data-chapter="The Setup">
+    <div class="wrap" style="text-align:center;">
+      <h2 class="reveal">One box. No built-in anything.</h2>
+      <p class="reveal rd1">The SoC connects to a monitor — not a laptop, not a phone. Two independent cameras — one facing the task, one facing you — plus a mic, feed it directly.</p>
+      <div class="rig" id="rig">
+        <svg class="rig-svg" viewBox="0 0 900 260" preserveAspectRatio="none">
+          <path class="rig-line" data-r="0" d="M450,54 C 380,110 260,150 150,206"/>
+          <path class="rig-line" data-r="1" d="M450,54 C 420,110 380,150 350,206"/>
+          <path class="rig-line" data-r="2" d="M450,54 C 480,110 520,150 550,206"/>
+          <path class="rig-line" data-r="3" d="M450,54 C 520,110 640,150 750,206"/>
+        </svg>
+        <div class="rig-hub"><span class="mono">SoC</span></div>
+        <div class="rig-node" style="left:16.6%"><div class="rig-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div><div class="rig-lbl">MONITOR</div></div>
+        <div class="rig-node" style="left:38.9%"><div class="rig-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></div><div class="rig-lbl">FACE CAM</div></div>
+        <div class="rig-node" style="left:61.1%"><div class="rig-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.6-2.2h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.2"/></svg></div><div class="rig-lbl">TASK CAM</div></div>
+        <div class="rig-node" style="left:83.3%"><div class="rig-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div><div class="rig-lbl">MIC</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="concept" data-chapter="Knowing The Product">
+    <div class="wrap">
+      <h2 class="reveal">Tell it what you're setting up<span class="define">— haelo looks up the manual online and turns it into steps.</span></h2>
+    </div>
+  </section>
+
+  <section class="bento-section" data-chapter="Overview">
+    <div class="bento-label">
+      <h2 class="reveal">Five ways it shows up.</h2>
+      <p class="reveal rd1 bento-sub">Shown here with a GoPro USB-C setup — the same five friction types apply to any device you're setting up.</p>
+      <p class="reveal rd2 bento-sub">Alongside each signal, haelo also reads facial expression continuously — confirming a detected friction is actually bothering you, not just a passing glitch. ASL input, haptic feedback, and adaptive calibration are built in for every kind of user.</p>
+    </div>
+    <div class="bento">
+      <div class="glass bento-cell lead reveal" data-jump="0">
+        <div class="lead-orb"></div>
+        <div class="bento-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></div>
+        <div class="bento-tag">01 / Vision</div>
+        <div class="bento-title">Can't find the port.</div>
+        <div class="bento-desc">Low OCR confidence, a searching gaze. haelo highlights the target before frustration sets in.</div>
+      </div>
+      <div class="glass bento-cell stat reveal rd1">
+        <div class="bento-stat-n">05</div>
+        <div class="bento-stat-lbl">FRICTION CATEGORIES</div>
+      </div>
+      <div class="glass bento-cell reveal rd2" data-jump="1">
+        <div class="bento-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="2"/><circle cx="12" cy="12" r="3.2"/><path d="M9 6l1-2h4l1 2"/></svg></div>
+        <div class="bento-tag">02 / Stability</div>
+        <div class="bento-title">Can't hold it still.</div>
+      </div>
+      <div class="glass bento-cell reveal rd3" data-jump="2">
+        <div class="bento-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 12.5V6a1.4 1.4 0 0 1 2.8 0v5.6M10.3 11.4V4.6a1.4 1.4 0 0 1 2.8 0v6.8M13.1 12V7a1.4 1.4 0 0 1 2.8 0v7.4M7.5 12.6a2.8 2.8 0 0 0-2.8 2.8c0 3 2.4 5.8 6.6 5.8s5.7-3.3 5.7-6.6v-2.7"/></svg></div>
+        <div class="bento-tag">03 / Motor</div>
+        <div class="bento-title">Three tries. No click.</div>
+      </div>
+      <div class="glass bento-cell reveal rd4" data-jump="3">
+        <div class="bento-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 16c-2.2 0-4.3-2.2-4.3-5.4A5.8 5.8 0 0 1 10 4.8a5.8 5.8 0 0 1 5.8 5.8c0 2-1 2.9-1 4.6s.9 2.8-.8 3.8-2.9-.9-2.9-2.7"/><path d="M9 11.4a2 2 0 0 1 3-1.8"/></svg></div>
+        <div class="bento-tag">04 / Audio</div>
+        <div class="bento-title">"Did it beep?"</div>
+      </div>
+      <div class="glass bento-cell reveal rd5" data-jump="4">
+        <div class="bento-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M9.5 10l5 5M14.5 10l-5 5"/></svg></div>
+        <div class="bento-tag">05 / Consistency</div>
+        <div class="bento-title">"It's connected."</div>
+        <div class="bento-desc">It isn't. haelo names the gap without blame and offers to verify before the session stalls.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="deep-wrap" id="deepWrap" data-chapter="The Five Categories">
+    <div class="deep-stage">
+      <div class="deep-rail">
+        <div class="deep-rail-item" data-i="0"><span class="deep-rail-dot"></span><span class="deep-rail-lbl">VISION</span></div>
+        <div class="deep-rail-item" data-i="1"><span class="deep-rail-dot"></span><span class="deep-rail-lbl">STABILITY</span></div>
+        <div class="deep-rail-item" data-i="2"><span class="deep-rail-dot"></span><span class="deep-rail-lbl">MOTOR</span></div>
+        <div class="deep-rail-item" data-i="3"><span class="deep-rail-dot"></span><span class="deep-rail-lbl">AUDIO</span></div>
+        <div class="deep-rail-item" data-i="4"><span class="deep-rail-dot"></span><span class="deep-rail-lbl">CONSISTENCY</span></div>
+      </div>
+
+      <div class="deep-panel" data-i="0">
+        <div class="dp-grid">
+          <div>
+            <div class="dp-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></div>
+            <div class="dp-tag">01 / Vision</div>
+            <div class="dp-title">Can't find the port.</div>
+            <p class="dp-desc">Low OCR confidence, a scanning gaze, a hand searching a surface it can't quite see. haelo notices the pattern before the person gives up.</p>
+            <div class="dp-signal">signal: low_ocr_confidence · frustrated expression · "where is the port?"</div>
+          </div>
+          <div class="glass dp-demo">
+            <div class="face-inset">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                <path class="face-shoulders" d="M3.5,23 C3.5,17.3 7.4,13.2 12,13.2 C16.6,13.2 20.5,17.3 20.5,23"/>
+                <circle class="face-head" cx="12" cy="9" r="5"/>
+                <circle cx="9.7" cy="8" r="0.9" fill="currentColor" stroke="none"/>
+                <circle cx="14.3" cy="8" r="0.9" fill="currentColor" stroke="none"/>
+                <path class="face-mouth" d="M9,11.5 Q12,10 15,11.5"/>
+              </svg>
+              <span class="face-inset-lbl">FACE CAM</span>
+            </div>
+            <div class="dp-demo-bg"></div><div class="dp-device"></div><div class="dp-port"></div>
+            <div class="demo-halo"></div>
+            <div class="dp-response">→ Touch Halo: glowing overlay locks to the port, paired with a spoken hint.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="deep-panel" data-i="1">
+        <div class="dp-grid">
+          <div>
+            <div class="dp-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="2"/><circle cx="12" cy="12" r="3.2"/><path d="M9 6l1-2h4l1 2"/></svg></div>
+            <div class="dp-tag">02 / Stability</div>
+            <div class="dp-title">The target won't hold still.</div>
+            <p class="dp-desc">A shaking hand means the camera shakes too. haelo detects the jitter and stops asking you to be steadier than you are.</p>
+            <div class="dp-signal">signal: high_motion_vector · frustrated expression · frame jitter</div>
+          </div>
+          <div class="glass dp-demo">
+            <div class="face-inset">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                <path class="face-shoulders" d="M3.5,23 C3.5,17.3 7.4,13.2 12,13.2 C16.6,13.2 20.5,17.3 20.5,23"/>
+                <circle class="face-head" cx="12" cy="9" r="5"/>
+                <circle cx="9.7" cy="8" r="0.9" fill="currentColor" stroke="none"/>
+                <circle cx="14.3" cy="8" r="0.9" fill="currentColor" stroke="none"/>
+                <path class="face-mouth" d="M9,11.5 Q12,10 15,11.5"/>
+              </svg>
+              <span class="face-inset-lbl">FACE CAM</span>
+            </div>
+            <div class="dp-demo-bg"></div><div class="dp-device"></div><div class="dp-port"></div>
+            <div class="demo-ghost"></div><div class="demo-ghost-lock"></div>
+            <div class="dp-response">→ Ghost Target: a marker locks to the last stable frame, ignoring the shake.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="deep-panel" data-i="2">
+        <div class="dp-grid">
+          <div>
+            <div class="dp-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 12.5V6a1.4 1.4 0 0 1 2.8 0v5.6M10.3 11.4V4.6a1.4 1.4 0 0 1 2.8 0v6.8M13.1 12V7a1.4 1.4 0 0 1 2.8 0v7.4M7.5 12.6a2.8 2.8 0 0 0-2.8 2.8c0 3 2.4 5.8 6.6 5.8s5.7-3.3 5.7-6.6v-2.7"/></svg></div>
+            <div class="dp-tag">03 / Motor</div>
+            <div class="dp-title">Three tries. Still no click.</div>
+            <p class="dp-desc">Fine motor control isn't optional in most instructions — until it has to be. haelo rewrites the step in plainer, shorter terms after repeated retries.</p>
+            <div class="dp-signal">signal: retry_count ≥ 3 · frustrated expression · "can't push the clip"</div>
+          </div>
+          <div class="glass dp-demo">
+            <div class="face-inset">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                <path class="face-shoulders" d="M3.5,23 C3.5,17.3 7.4,13.2 12,13.2 C16.6,13.2 20.5,17.3 20.5,23"/>
+                <circle class="face-head" cx="12" cy="9" r="5"/>
+                <circle cx="9.7" cy="8" r="0.9" fill="currentColor" stroke="none"/>
+                <circle cx="14.3" cy="8" r="0.9" fill="currentColor" stroke="none"/>
+                <path class="face-mouth" d="M9,11.5 Q12,10 15,11.5"/>
+              </svg>
+              <span class="face-inset-lbl">FACE CAM</span>
+            </div>
+            <div class="dp-demo-bg"></div>
+            <div class="demo-steps"><div>1. Locate connector</div><div class="simplified">2. Push straight in — no twist</div><div style="opacity:.3">3. Wait for the click</div></div>
+            <div class="dp-response">→ Adapt Step: shorter, plainer sub-steps, rewritten after repeated retries.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="deep-panel" data-i="3">
+        <div class="dp-grid">
+          <div>
+            <div class="dp-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 16c-2.2 0-4.3-2.2-4.3-5.4A5.8 5.8 0 0 1 10 4.8a5.8 5.8 0 0 1 5.8 5.8c0 2-1 2.9-1 4.6s.9 2.8-.8 3.8-2.9-.9-2.9-2.7"/><path d="M9 11.4a2 2 0 0 1 3-1.8"/></svg></div>
+            <div class="dp-tag">04 / Audio</div>
+            <div class="dp-title">"Did it beep?"</div>
+            <p class="dp-desc">A missed chime is invisible unless you can hear it. haelo turns the sound itself into the signal — and answers back on screen.</p>
+            <div class="dp-signal">signal: missed_tone_detection · frustrated expression · "did it beep?"</div>
+          </div>
+          <div class="glass dp-demo">
+            <div class="face-inset">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                <path class="face-shoulders" d="M3.5,23 C3.5,17.3 7.4,13.2 12,13.2 C16.6,13.2 20.5,17.3 20.5,23"/>
+                <circle class="face-head" cx="12" cy="9" r="5"/>
+                <circle cx="9.7" cy="8" r="0.9" fill="currentColor" stroke="none"/>
+                <circle cx="14.3" cy="8" r="0.9" fill="currentColor" stroke="none"/>
+                <path class="face-mouth" d="M9,11.5 Q12,10 15,11.5"/>
+              </svg>
+              <span class="face-inset-lbl">FACE CAM</span>
+            </div>
+            <div class="dp-demo-bg"></div>
+            <div class="demo-flash"></div>
+            <div class="demo-caption">✓ Pairing chime detected</div>
+            <div class="dp-response">→ Echo Confirm: a caption and flash confirm the sound, visually.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="deep-panel" data-i="4">
+        <div class="dp-grid">
+          <div>
+            <div class="dp-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M9.5 10l5 5M14.5 10l-5 5"/></svg></div>
+            <div class="dp-tag">05 / Consistency</div>
+            <div class="dp-title">"It's connected." It isn't.</div>
+            <p class="dp-desc">A verbal claim and the camera frame tell different stories. haelo names the gap without blame, and offers to verify before the session stalls.</p>
+            <div class="dp-signal">signal: claim_vs_vision_mismatch · frustrated expression · "it should be working"</div>
+          </div>
+          <div class="glass dp-demo">
+            <div class="face-inset">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                <path class="face-shoulders" d="M3.5,23 C3.5,17.3 7.4,13.2 12,13.2 C16.6,13.2 20.5,17.3 20.5,23"/>
+                <circle class="face-head" cx="12" cy="9" r="5"/>
+                <circle cx="9.7" cy="8" r="0.9" fill="currentColor" stroke="none"/>
+                <circle cx="14.3" cy="8" r="0.9" fill="currentColor" stroke="none"/>
+                <path class="face-mouth" d="M9,11.5 Q12,10 15,11.5"/>
+              </svg>
+              <span class="face-inset-lbl">FACE CAM</span>
+            </div>
+            <div class="dp-demo-bg"></div>
+            <div class="dp-device"></div>
+            <div class="dp-port demo-port-empty"></div>
+            <div class="demo-claim-bubble">"it's connected"</div>
+            <div class="demo-reality-mark"></div>
+            <div class="dp-response">→ Reality Check: "The port looks empty — want me to take another look?"</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <section class="mechanism" data-chapter="How It Works">
+    <h2 class="reveal">One turn. One loop.</h2>
+    <p class="reveal rd1 mechanism-sub">All five friction categories can fire at once — haelo layers the responses rather than picking one. ASL input, haptic confirm patterns, and adaptive calibration travel through the same loop.</p>
+    <div class="diagram" id="diagram">
+      <svg viewBox="0 0 900 180" preserveAspectRatio="none">
+        <path class="diagram-path" d="M90,90 C 250,58 350,122 450,90 C 550,58 650,122 810,90"/>
+      </svg>
+      <div class="dnode" style="left:10%"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><path d="M4 8h3l1.6-2.2h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.2"/></svg></div><div class="lbl">CAPTURE — 2 CAMS + MIC</div></div>
+      <div class="dnode" style="left:36.6%"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div><div class="lbl">UNDERSTAND</div></div>
+      <div class="dnode" style="left:63.3%"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3"/></svg></div><div class="lbl">DETECT FRICTION</div></div>
+      <div class="dnode final" style="left:90%"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><path d="M12 3l1.8 4.6L18 9.5l-4.2 1.9L12 16l-1.8-4.6L6 9.5l4.2-1.9L12 3z"/><path d="M19 15l.9 2.3L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.7z"/></svg></div><div class="lbl">ADAPT & GUIDE</div></div>
+    </div>
+    <div class="access-strip reveal rd2">
+      <div class="access-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8v4l-3 5h16l-3-5V8"/><path d="M10 8a2 2 0 1 1 4 0"/><path d="M9 21h6"/></svg>ASL input &amp; output</div>
+      <div class="access-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 12.5V6a1.4 1.4 0 0 1 2.8 0v5.6M10.3 11.4V4.6a1.4 1.4 0 0 1 2.8 0v6.8M13.1 12V7a1.4 1.4 0 0 1 2.8 0v7.4M7.5 12.6a2.8 2.8 0 0 0-2.8 2.8c0 3 2.4 5.8 6.6 5.8s5.7-3.3 5.7-6.6v-2.7"/></svg>Haptic confirm patterns</div>
+      <div class="access-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>One-time adaptive calibration</div>
+      <div class="access-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3"/></svg>All five friction types in parallel</div>
+    </div>
+  </section>
+
+  <section class="closing" data-chapter="Closing">
+    <div class="particle-field" aria-hidden="true"><span class="particle p1"></span><span class="particle p2"></span><span class="particle p3"></span><span class="particle p4"></span><span class="particle p5"></span></div>
+    <div class="cta reveal"><button id="ctaBtn">See it in action<span class="arrow">→</span></button></div>
+    <div class="signoff">HAELO · FRICTION-AWARE SETUP ASSISTANT</div>
+  </section>
+
+<script>
+  // Scroll progress
+  const rail = document.getElementById('scrollRail');
+  function updateRail() {
+    const h = document.documentElement;
+    rail.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  }
+  document.addEventListener('scroll', updateRail, { passive:true });
+
+  // Nav chapter indicator
+  const chapters = document.querySelectorAll('[data-chapter]');
+  const navChapter = document.getElementById('navChapter');
+  function updateChapter() {
+    let current = null, idx = 0;
+    chapters.forEach((c, i) => { if (c.getBoundingClientRect().top < window.innerHeight * 0.5) { current = c; idx = i; } });
+    if (current) { navChapter.classList.add('show'); navChapter.innerHTML = `<span class="num">${String(idx+1).padStart(2,'0')}</span> / ${String(chapters.length).padStart(2,'0')} — ${current.dataset.chapter}`; }
+  }
+  document.addEventListener('scroll', updateChapter, { passive:true });
+  updateChapter();
+
+  // Cursor halo — spring-like (lerp with slight overshoot via velocity)
+  const halo = document.getElementById('cursorHalo');
+  let mx=0,my=0,hx=0,hy=0,vx=0,vy=0;
+  document.addEventListener('mousemove', e => { mx=e.clientX; my=e.clientY; halo.classList.add('show'); });
+  document.querySelectorAll('.hero-brand,.cta button,.deep-rail-item,.bento-cell,.dnode').forEach(el => {
+    el.addEventListener('mouseenter', () => halo.classList.add('big'));
+    el.addEventListener('mouseleave', () => halo.classList.remove('big'));
+  });
+  function haloLoop() {
+    const stiffness = 0.12, damping = 0.78;
+    vx = (vx + (mx-hx)*stiffness) * damping;
+    vy = (vy + (my-hy)*stiffness) * damping;
+    hx += vx; hy += vy;
+    halo.style.left = hx+'px'; halo.style.top = hy+'px';
+    requestAnimationFrame(haloLoop);
+  }
+  haloLoop();
+
+  // Mouse-follow spotlight on glass cards
+  document.querySelectorAll('.glass').forEach(card => {
+    card.addEventListener('mousemove', e => {
+      const r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', (e.clientX-r.left)+'px');
+      card.style.setProperty('--my', (e.clientY-r.top)+'px');
+    });
+  });
+
+  // Reveal on scroll
+  const revealObserver = new IntersectionObserver(entries => {
+    entries.forEach(en => { if (en.isIntersecting) en.target.classList.add('in'); });
+  }, { threshold:.2 });
+  document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
+
+  // Hero load-in
+  requestAnimationFrame(() => document.querySelectorAll('.load-in').forEach(el => el.classList.add('in')));
+
+  // Hero hook: attempt counter ticking, with a halo-lock pulse when it "finds" the port
+  let attempt = 1;
+  const attemptEl = document.getElementById('attemptN');
+  const hookLock = document.getElementById('hookLock');
+  setInterval(() => {
+    if (attempt < 3) {
+      attempt++;
+      attemptEl.textContent = attempt;
+      if (attempt === 3 && hookLock) { hookLock.classList.remove('pulse'); void hookLock.offsetWidth; hookLock.classList.add('pulse'); }
+    } else {
+      attempt = 1;
+      attemptEl.textContent = attempt;
+    }
+  }, 1400);
+
+  // Bento + rail jump-to-panel
+  const deepWrap = document.getElementById('deepWrap');
+  const panels = document.querySelectorAll('.deep-panel');
+  const railItems = document.querySelectorAll('.deep-rail-item');
+  function updateDeepScroll() {
+    const rect = deepWrap.getBoundingClientRect();
+    const total = rect.height - window.innerHeight;
+    const progress = Math.min(1, Math.max(0, -rect.top/total));
+    const idx = Math.min(panels.length-1, Math.floor(progress*panels.length));
+    panels.forEach((p,i) => p.classList.toggle('active', i===idx));
+    railItems.forEach((d,i) => d.classList.toggle('active', i===idx));
+  }
+  document.addEventListener('scroll', updateDeepScroll, { passive:true });
+  updateDeepScroll();
+  function jumpToPanel(i) {
+    const rect = deepWrap.getBoundingClientRect();
+    const total = rect.height - window.innerHeight;
+    const targetProgress = (i+0.5)/panels.length;
+    window.scrollTo({ top: window.scrollY + rect.top + targetProgress*total, behavior:'smooth' });
+  }
+  railItems.forEach((item,i) => item.addEventListener('click', () => jumpToPanel(i)));
+  document.querySelectorAll('[data-jump]').forEach(chip => chip.addEventListener('click', () => jumpToPanel(parseInt(chip.dataset.jump,10))));
+
+  // Hardware rig draw-on-scroll (trigger once)
+  const rig = document.getElementById('rig');
+  const rigObserver = new IntersectionObserver((entries, obs) => {
+    entries.forEach(en => {
+      if (en.isIntersecting) { rig.classList.add('lit'); obs.unobserve(en.target); }
+    });
+  }, { threshold:.4 });
+  rigObserver.observe(rig);
+
+  // Diagram draw-on-scroll (trigger once)
+  const diagram = document.getElementById('diagram');
+  const dnodes = document.querySelectorAll('.dnode');
+  const diagObserver = new IntersectionObserver((entries,obs) => {
+    entries.forEach(en => {
+      if (en.isIntersecting) {
+        diagram.classList.add('lit');
+        dnodes.forEach((n,i) => setTimeout(() => n.classList.add('lit'), 300 + i*380));
+        obs.unobserve(en.target);
+      }
+    });
+  }, { threshold:.4 });
+  diagObserver.observe(diagram);
+
+  // Magnetic CTA
+  const ctaWrap = document.querySelector('.cta');
+  const ctaBtn = document.getElementById('ctaBtn');
+  ctaWrap.addEventListener('mousemove', e => {
+    const r = ctaBtn.getBoundingClientRect();
+    const rx = e.clientX-(r.left+r.width/2), ry = e.clientY-(r.top+r.height/2);
+    ctaBtn.style.transform = `translate(${rx*0.25}px, ${ry*0.35}px)`;
+  });
+  ctaWrap.addEventListener('mouseleave', () => { ctaBtn.style.transform=''; });
+  ctaBtn.addEventListener('click', () => { window.location.href = 'ui_demo_present.html'; });
+</script>
+</body>
+</html>
