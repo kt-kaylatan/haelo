@@ -1,2 +1,0 @@
-# haelo
-Demo for Haelo
